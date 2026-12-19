@@ -1,0 +1,33 @@
+start: stmt*
+
+?stmt: assign
+     | assign_implied
+     | call_stmt
+
+assign: CNAME ":" type "=" expr ";"
+assign_implied:   CNAME "=" expr ";"
+call_stmt: call ";"
+
+?type: INT_TYPE | CNAME
+INT_TYPE.2: /(i|u)\d+/
+
+call: CNAME "(" [expr ("," expr)*] ")"
+
+?expr: expr "+" term   -> add
+     | expr "-" term   -> sub
+     | term
+
+?term: term "*" factor -> mul
+     | term "/" factor -> div
+     | factor
+
+?factor: "-" factor    -> neg
+       | call
+       | NUMBER
+       | CNAME
+       | "(" expr ")"
+
+%import common (CNAME, NUMBER, WS, CPP_COMMENT, C_COMMENT)
+%ignore WS
+%ignore CPP_COMMENT
+%ignore C_COMMENT
