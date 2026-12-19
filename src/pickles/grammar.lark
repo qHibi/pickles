@@ -2,20 +2,32 @@ start: stmt*
 
 ?stmt: assign
      | assign_implied
-     | call_stmt
+     | call_expr ";"
+     | if_stmt
 
 assign: CNAME ":" type "=" expr ";"
 assign_implied:   CNAME "=" expr ";"
-call_stmt: call ";"
+call_expr: call
+
+if_stmt: "if" expr block elseif_stmt* else_stmt?
+
+elseif_stmt: "else" "if" expr block
+else_stmt: "else" block
+
+block: "{" stmt* "}"
 
 ?type: INT_TYPE | CNAME
 INT_TYPE.2: /(i|u)\d+/
 
 call: CNAME "(" [expr ("," expr)*] ")"
 
-?expr: expr "+" term   -> add
-     | expr "-" term   -> sub
+?expr: expr "+"  term   -> add
+     | expr "-"  term   -> sub
+     | expr "==" term   -> eq
+     | expr "!=" term   -> neq
      | term
+
+EQUALITY.2: "=="|"!="
 
 ?term: term "*" factor -> mul
      | term "/" factor -> div
@@ -26,8 +38,9 @@ call: CNAME "(" [expr ("," expr)*] ")"
        | NUMBER
        | CNAME
        | "(" expr ")"
+       | ESCAPED_STRING
 
-%import common (CNAME, NUMBER, WS, CPP_COMMENT, C_COMMENT)
+%import common (CNAME, ESCAPED_STRING, NUMBER, WS, CPP_COMMENT, C_COMMENT)
 %ignore WS
 %ignore CPP_COMMENT
 %ignore C_COMMENT

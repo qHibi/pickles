@@ -118,6 +118,9 @@ class Number(PKObject):
     def __repr__(self):
         return str(self.value)
 
+    def __bool__(self):
+        return self.value!=0
+
     @private
     def __add__(self, right):
         return Number(
@@ -142,6 +145,12 @@ class Number(PKObject):
             self.true_type,
             self.value-right.value
         )
+    @private
+    def __eq__(self, right):
+        return self.value==right.value
+    @private
+    def __neq__(self, right):
+        return self.value!=right.value
 
 class Variable:
     def __init__(
@@ -170,7 +179,7 @@ class Program(Interpreter):
     
     def generate_operations(self):
         for op in [
-            "add", "sub", "div", "mul"
+            "add", "sub", "div", "mul", "eq", "neq"
         ]:
             
             def closure(tree, op=op):
@@ -191,7 +200,9 @@ class Program(Interpreter):
         self.scope=dict()
         self.scopes.append(self.scope)
     def leave_scope(self):
-        return self.scopes.pop()
+        res = self.scopes.pop()
+        self.scope=self.scopes[-1]
+        return res
 
     def get_variable(
         self,
@@ -244,6 +255,8 @@ class Program(Interpreter):
                     return self.get_variable(node.value, node).value
                 case "INT_TYPE":
                     return node.value
+                case "ESCAPED_STRING":
+                    return node.value
                 case _:
                     raise Exception("Wtf is this: "+str(node.type))
 
@@ -257,6 +270,28 @@ class Program(Interpreter):
             value,
             tree
         )
+
+    def if_stmt(self, tree):
+        condition, scope, *other_branches = tree.children
+
+        if self._eval(condition):
+            self.enter_scope()
+            self.visit(scope)
+            self.leave_scope()
+        else:
+            for branch in other_branches:
+                if branch.data == "else_stmt":
+                    self.enter_scope()
+                    self.visit(branch.children[0])
+                    self.leave_scope()
+                    break
+                condition, scope = branch.children
+                if self._eval(condition):
+                    self.enter_scope()
+                    self.visit(scope)
+                    self.leave_scope()
+                    break
+        
     def assign(self, tree):
         var_name = tree.children[0]
         type, value = map(
