@@ -1,4 +1,4 @@
-MismatchedTypes: Cannot assign str to 'x' of type Number
-Line: 2, Column: 1
+[MismatchedTypes]: Cannot assign str to 'x' of type Number
+ | Line: 2, Column: 1
   x = "five";
   ^^^^^^^^^^^

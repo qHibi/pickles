@@ -1,4 +1,4 @@
-ReferenceError: Variable: 'i' has not been initialized yet
-Line: 3, Column: 7
+[ReferenceError]: Variable: 'i' has not been initialized yet
+ | Line: 3, Column: 7
   print(i);
         ^

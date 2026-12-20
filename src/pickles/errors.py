@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from lark import Token, Tree
 
-
 class Fault(Exception):
     """A runtime error that has not been given a source location yet."""
 
@@ -55,9 +54,11 @@ class PKError(Exception):
         return cls(error_name, message, line, column, end_column, source)
 
     def format(self) -> str:
+        from .highlighter import highlight
+        
         header = (
-            f"{self.error_name}: {self.message}\n"
-            f"Line: {self.line}, Column: {self.column}"
+            f"[\x1b[1;31m{self.error_name}\x1b[0m]\x1b[1m: {self.message}\x1b[0m\n"
+            f"\x1b[1;92m | Line: \x1b[96m{self.line}\x1b[92m, Column: \x1b[96m{self.column}\x1b[0m"
         )
         if not self.source:
             return header
@@ -68,7 +69,7 @@ class PKError(Exception):
         width = max(1, (self.end_column or self.column + 1) - self.column)
         # Keep tabs as tabs so the carets stay under the right characters.
         indent = "".join("\t" if ch == "\t" else " " for ch in src_line[: self.column - 1])
-        return f"{header}\n  {src_line}\n  {indent}{'^' * width}"
+        return f"{header}\n  {highlight(src_line)}  {indent}\x1b[2m{'^' * width}\x1b[0m"
 
     def __str__(self) -> str:
         return self.format()

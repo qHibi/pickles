@@ -1,4 +1,4 @@
-ClassError: 'x' is not a class
-Line: 2, Column: 17
+[ClassError]: 'x' is not a class
+ | Line: 2, Column: 17
   class A extends x {
                   ^

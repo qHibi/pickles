@@ -1,6 +1,6 @@
 """Pickles: a small, statically-typed scripting language."""
 
-from .cli import create_env, main, run_file, run_source, run_tests
+from .cli import create_env, main, run_file, run_source, run_tests, show_color
 from .errors import PKError
 from .interpreter import Program
 
@@ -12,4 +12,5 @@ __all__ = [
     "run_file",
     "run_source",
     "run_tests",
+    "show_color"
 ]

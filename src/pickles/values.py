@@ -329,3 +329,8 @@ class Range(PKObject):
 
     def length(self) -> int:
         return len(self._values())
+
+types = {
+    "Number", "Null", "Bool", "Str", "List", "Range",
+    *INT_SPECS.keys(),
+}

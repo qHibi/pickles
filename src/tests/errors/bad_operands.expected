@@ -1,4 +1,4 @@
-TypeError: Unsupported operand types for +: 'i32' and 'str'
-Line: 1, Column: 7
+[TypeError]: Unsupported operand types for +: 'i32' and 'str'
+ | Line: 1, Column: 7
   print(1 + "a");
         ^^^^^^^

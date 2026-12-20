@@ -21,7 +21,11 @@ class Point {
 	}
 }
 
-p = Point(1, 2);
+class_construction(p: class): Point{
+	return p(1, 2);
+}
+
+p = class_construction(Point);
 print(p.x, p.y);
 p.move(10, 20);
 print(p.describe());

@@ -54,6 +54,7 @@ foreach_stmt: "for" CNAME "in" expr block
 fn_decl: CNAME "(" [params] ")" ":" type block
 params: param ("," param)*
 param: CNAME ":" type
+     | CNAME ":" "&" type -> reference_param
 
 // class Dog extends Animal { name: str = "x"; init(...): void { ... } }
 class_decl: "class" CNAME ["extends" CNAME] "{" class_member* "}"

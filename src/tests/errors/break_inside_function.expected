@@ -1,4 +1,4 @@
-BreakError: 'break' used outside of a loop
-Line: 2, Column: 2
+[BreakError]: 'break' used outside of a loop
+ | Line: 2, Column: 2
   	break;
   	^^^^^^

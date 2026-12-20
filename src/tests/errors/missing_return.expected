@@ -1,4 +1,4 @@
-ReturnError: 'f' must return a value of type i32
-Line: 3, Column: 7
+[ReturnError]: 'f' must return a value of type i32
+ | Line: 3, Column: 7
   print(f());
         ^^^

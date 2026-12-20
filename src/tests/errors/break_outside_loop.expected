@@ -1,5 +1,5 @@
 before
-BreakError: 'break' used outside of a loop
-Line: 2, Column: 1
+[BreakError]: 'break' used outside of a loop
+ | Line: 2, Column: 1
   break;
   ^^^^^^
