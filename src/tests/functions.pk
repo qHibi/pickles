@@ -1,0 +1,16 @@
+add(a: u32, b: u32): u32{
+	return a+b;
+}
+
+fib(x: i32): i32{
+	if x<=1{
+		return x;
+	}else{
+		return fib(x-1)+fib(x-2);
+	}
+}
+
+print(add(50, 50));
+print(fib(5));
+print(fib(10));
+print(fib(15));

@@ -4,10 +4,13 @@ start: stmt*
      | assign_implied
      | call_expr ";"
      | if_stmt
+     | fn_decl
+     | return_stmt
 
 assign: CNAME ":" type "=" expr ";"
 assign_implied:   CNAME "=" expr ";"
 call_expr: call
+return_stmt: "return" expr ";"
 
 if_stmt: "if" expr block elseif_stmt* else_stmt?
 
@@ -25,6 +28,10 @@ call: CNAME "(" [expr ("," expr)*] ")"
      | expr "-"  term   -> sub
      | expr "==" term   -> eq
      | expr "!=" term   -> neq
+     | expr ">"  term   -> gt
+     | expr ">=" term   -> ge
+     | expr "<"  term   -> lt
+     | expr "<=" term   -> le
      | term
 
 EQUALITY.2: "=="|"!="
@@ -39,6 +46,11 @@ EQUALITY.2: "=="|"!="
        | CNAME
        | "(" expr ")"
        | ESCAPED_STRING
+
+fn_decl: CNAME "(" params "):" type block
+
+?param: CNAME ":" type
+?params: [param ("," param)*]
 
 %import common (CNAME, ESCAPED_STRING, NUMBER, WS, CPP_COMMENT, C_COMMENT)
 %ignore WS
