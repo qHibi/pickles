@@ -1,0 +1,4 @@
+IndexError: Index 5 is out of range for length 2
+Line: 2, Column: 7
+  print(xs[5]);
+        ^^^^^

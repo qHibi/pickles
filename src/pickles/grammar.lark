@@ -1,58 +1,112 @@
+// Pickles grammar.
+//
+// Layout: statements, then control flow, then declarations, then expressions
+// (lowest to highest precedence), then terminals.
+
 start: stmt*
+
+// ---------------------------------------------------------------- statements
 
 ?stmt: assign
      | assign_implied
-     | call_expr ";"
+     | attr_assign
+     | index_assign
+     | expr_stmt
      | if_stmt
+     | while_stmt
+     | for_stmt
+     | foreach_stmt
      | fn_decl
+     | class_decl
      | return_stmt
+     | break_stmt
+     | continue_stmt
 
-assign: CNAME ":" type "=" expr ";"
-assign_implied:   CNAME "=" expr ";"
-call_expr: call
-return_stmt: "return" expr ";"
+assign:         CNAME ":" type "=" expr ";"
+assign_implied: CNAME "=" expr ";"
+attr_assign:    postfix "." CNAME "=" expr ";"
+index_assign:   postfix "[" expr "]" "=" expr ";"
+expr_stmt:      expr ";"
+return_stmt:    "return" [expr] ";"
+break_stmt:     "break" ";"
+continue_stmt:  "continue" ";"
+
+block: "{" stmt* "}"
+
+// -------------------------------------------------------------- control flow
 
 if_stmt: "if" expr block elseif_stmt* else_stmt?
-
 elseif_stmt: "else" "if" expr block
 else_stmt: "else" block
 
-block: "{" stmt* "}"
+while_stmt: "while" expr block
+
+// for i = 0; i < 10; i = i + 1 { ... }
+for_stmt: "for" loop_clause ";" expr ";" loop_clause block
+?loop_clause: CNAME ":" type "=" expr -> clause_decl
+            | CNAME "=" expr          -> clause_assign
+
+// for item in iterable { ... }
+foreach_stmt: "for" CNAME "in" expr block
+
+// ------------------------------------------------------------- declarations
+
+fn_decl: CNAME "(" [params] ")" ":" type block
+params: param ("," param)*
+param: CNAME ":" type
+
+// class Dog extends Animal { name: str = "x"; init(...): void { ... } }
+class_decl: "class" CNAME ["extends" CNAME] "{" class_member* "}"
+?class_member: field_decl | fn_decl
+field_decl: CNAME ":" type ["=" expr] ";"
 
 ?type: INT_TYPE | CNAME
 INT_TYPE.2: /(i|u)\d+/
 
-call: CNAME "(" [expr ("," expr)*] ")"
+// -------------------------------------------------------------- expressions
 
-?expr: expr "+"  term   -> add
-     | expr "-"  term   -> sub
-     | expr "==" term   -> eq
-     | expr "!=" term   -> neq
-     | expr ">"  term   -> gt
-     | expr ">=" term   -> ge
-     | expr "<"  term   -> lt
-     | expr "<=" term   -> le
-     | term
+?expr: comparison
 
-EQUALITY.2: "=="|"!="
+?comparison: sum
+           | comparison "==" sum -> eq
+           | comparison "!=" sum -> neq
+           | comparison ">"  sum -> gt
+           | comparison ">=" sum -> ge
+           | comparison "<"  sum -> lt
+           | comparison "<=" sum -> le
 
-?term: term "*" factor -> mul
+?sum: term
+    | sum "+" term -> add
+    | sum "-" term -> sub
+
+?term: factor
+     | term "*" factor -> mul
      | term "/" factor -> div
-     | factor
+     | term "%" factor -> mod
 
-?factor: "-" factor    -> neg
-       | call
-       | NUMBER
-       | CNAME
-       | "(" expr ")"
-       | ESCAPED_STRING
+?factor: "-" factor -> neg
+       | postfix
 
-fn_decl: CNAME "(" params "):" type block
+?postfix: atom
+        | postfix "." CNAME "(" [args] ")" -> method_call
+        | postfix "." CNAME                -> attr
+        | postfix "[" expr "]"             -> index
 
-?param: CNAME ":" type
-?params: [param ("," param)*]
+?atom: call
+     | INT
+     | CNAME
+     | ESCAPED_STRING
+     | "true"            -> true
+     | "false"           -> false
+     | "[" [args] "]"    -> list
+     | "(" expr ")"
 
-%import common (CNAME, ESCAPED_STRING, NUMBER, WS, CPP_COMMENT, C_COMMENT)
+call: CNAME "(" [args] ")"
+args: expr ("," expr)*
+
+// ---------------------------------------------------------------- terminals
+
+%import common (CNAME, ESCAPED_STRING, INT, WS, CPP_COMMENT, C_COMMENT)
 %ignore WS
 %ignore CPP_COMMENT
 %ignore C_COMMENT

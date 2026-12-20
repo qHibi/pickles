@@ -1,0 +1,152 @@
+// range(stop), range(start, stop), range(start, stop, step)
+for i in range(3) {
+	print(i);
+}
+for i in range(2, 5) {
+	print(i);
+}
+for i in range(10, 0, -4) {
+	print(i);
+}
+
+// lists
+fruits = ["apple", "banana", "cherry"];
+for f in fruits {
+	print(f);
+}
+print(len(fruits), fruits[0], fruits[-1]);
+fruits[1] = "blueberry";
+print(fruits);
+push(fruits, "date");
+print(len(fruits), pop(fruits), len(fruits));
+
+// strings iterate character by character
+for c in "abc" {
+	print(c);
+}
+
+// building a list in a loop
+squares = [];
+for i in range(5) {
+	push(squares, i * i);
+}
+print(squares);
+
+// nested iteration
+grid = [[1, 2], [3, 4]];
+cells = 0;
+for row in grid {
+	for cell in row {
+		cells = cells + cell;
+	}
+}
+print(cells, grid);
+
+// a list that grows while it is walked
+xs = [1];
+for x in xs {
+	if x < 4 {
+		push(xs, x + 1);
+	}
+}
+print(xs);
+
+// break and continue work in for-in loops too
+for i in range(10) {
+	if i == 2 {
+		continue;
+	}
+	if i == 5 {
+		break;
+	}
+	print(i);
+}
+
+// the loop body can update variables from outside the loop
+sum = 0;
+for i in range(1, 5) {
+	sum = sum + i;
+}
+print("sum:", sum);
+
+// ranges are values
+r = range(4);
+print(r, len(r), range(1, 9, 2));
+
+// objects can be iterated: has_next() and next() make an iterator
+class Countdown {
+	n: i32 = 0;
+
+	init(start: i32): void {
+		self.n = start;
+	}
+
+	has_next(): bool {
+		return self.n > 0;
+	}
+
+	next(): i32 {
+		value = self.n;
+		self.n = self.n - 1;
+		return value;
+	}
+}
+for x in Countdown(3) {
+	print(x);
+}
+
+// ...or give them iter(), which can hand back a list (or another iterator)
+class Evens {
+	limit: i32 = 0;
+
+	init(limit: i32): void {
+		self.limit = limit;
+	}
+
+	iter(): list {
+		out = [];
+		for i in range(0, self.limit, 2) {
+			push(out, i);
+		}
+		return out;
+	}
+}
+for e in Evens(7) {
+	print(e);
+}
+
+class Span {
+	lo: i32 = 0;
+	hi: i32 = 0;
+
+	init(lo: i32, hi: i32): void {
+		self.lo = lo;
+		self.hi = hi;
+	}
+
+	iter(): SpanIter {
+		return SpanIter(self.lo, self.hi);
+	}
+}
+
+class SpanIter {
+	cur: i32 = 0;
+	hi: i32 = 0;
+
+	init(lo: i32, hi: i32): void {
+		self.cur = lo;
+		self.hi = hi;
+	}
+
+	has_next(): bool {
+		return self.cur < self.hi;
+	}
+
+	next(): i32 {
+		self.cur = self.cur + 1;
+		return self.cur - 1;
+	}
+}
+for x in Span(5, 8) {
+	print("span:", x);
+}
