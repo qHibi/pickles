@@ -1,0 +1,68 @@
+// while
+i = 0;
+total = 0;
+while i < 5 {
+	total = total + i;
+	i = i + 1;
+}
+print("while sum:", total);
+
+// while true, left with break
+n = 0;
+while true {
+	n = n + 1;
+	if n == 3 {
+		break;
+	}
+}
+print("n:", n);
+
+// for, with a declared loop variable
+product = 1;
+for k: i32 = 1; k <= 5; k = k + 1 {
+	product = product * k;
+}
+print("5! =", product);
+
+// for, with an inferred loop variable and a bigger step
+for k = 10; k > 0; k = k - 3 {
+	print(k);
+}
+
+// continue skips the rest of the body; break leaves the loop
+for j = 0; j < 10; j = j + 1 {
+	if j % 2 == 0 {
+		continue;
+	}
+	if j > 7 {
+		break;
+	}
+	print("odd:", j);
+}
+
+// continue in a for loop must still run the step, or this would never end
+for m = 0; m < 4; m = m + 1 {
+	continue;
+}
+print("continue ok");
+
+// break only leaves the innermost loop
+for a = 1; a <= 3; a = a + 1 {
+	for b = 1; b <= 3; b = b + 1 {
+		if b > a {
+			break;
+		}
+		print(a, b);
+	}
+}
+
+// return from inside a loop
+first_multiple(of: i32, above: i32): i32 {
+	for x = above + 1; x < above + 100; x = x + 1 {
+		if x % of == 0 {
+			return x;
+		}
+	}
+	return 0;
+}
+print(first_multiple(7, 20));

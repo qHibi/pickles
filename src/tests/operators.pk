@@ -1,0 +1,27 @@
+// precedence: * / % bind tighter than + -, which bind tighter than comparisons
+print(1 + 2 * 3);
+print((1 + 2) * 3);
+print(1 + 2 == 3);
+print(3 == 1 + 2);
+print(10 - 4 - 3);
+print(-(2 + 3));
+
+// integer division and remainder round toward zero
+print(7 / 2, -7 / 2);
+print(7 % 3, -7 % 3, 7 % -3);
+
+// comparisons give bools
+print(2 < 3, 2 > 3, 2 <= 2, 3 >= 4, 2 != 2);
+
+// strings and lists
+print("a" + "b", "a" < "b", "x" == "x");
+print([1, 2] == [1, 2], true == true);
+print(1 == "1");
+print("line1\nline2");
+print(str(5) + "!");
+
+// a function with no parameters
+greet(): str {
+	return "hi";
+}
+print(greet());

@@ -1,0 +1,114 @@
+class Animal {
+	name: str = "";
+	sound: str = "...";
+
+	init(name: str): void {
+		self.name = name;
+	}
+
+	speak(): str {
+		return self.name + " says " + self.sound;
+	}
+
+	kind(): str {
+		return "animal";
+	}
+
+	intro(): str {
+		return "I am a " + self.kind() + ". " + self.speak();
+	}
+}
+
+class Dog extends Animal {
+	tricks: list = [];
+
+	init(name: str): void {
+		super.init(name);
+		self.sound = "Woof";
+	}
+
+	kind(): str {
+		return "dog";
+	}
+
+	learn(trick: str): void {
+		push(self.tricks, trick);
+	}
+}
+
+class Puppy extends Dog {
+	speak(): str {
+		return super.speak() + " (squeaky)";
+	}
+}
+
+// a subclass can redeclare a field with a new default, and inherits init
+class Cat extends Animal {
+	sound: str = "Meow";
+}
+
+d = Dog("Rex");
+print(d.speak());
+print(d.intro());
+d.learn("sit");
+d.learn("roll");
+print(d.tricks);
+
+p = Puppy("Bit");
+print(p.speak());
+print(p.intro());
+print(Cat("Tom").speak());
+
+// each object answers for itself
+animals = [Dog("A"), Cat("B"), Puppy("C"), Animal("D")];
+for a in animals {
+	print(a.kind(), "-", a.speak());
+}
+
+// a subclass instance fits wherever its parent class is expected
+loud(a: Animal): str {
+	return a.speak() + "!";
+}
+print(loud(p));
+pet: Animal = Dog("Max");
+print(pet.name, pet.kind());
+x = Dog("first");
+x = Puppy("second");
+print(x.name);
+
+// super always refers to the parent of the class the method was written in
+class A {
+	log: list = [];
+
+	init(): void {
+		push(self.log, "A");
+	}
+}
+class B extends A {
+	init(): void {
+		super.init();
+		push(self.log, "B");
+	}
+}
+class C extends B {
+	init(): void {
+		super.init();
+		push(self.log, "C");
+	}
+}
+print(C().log);
+
+// init is inherited when a subclass does not write its own
+class Base {
+	v: i32 = 0;
+
+	init(v: i32): void {
+		self.v = v;
+	}
+}
+class Derived extends Base {
+	double(): i32 {
+		return self.v * 2;
+	}
+}
+print(Derived(21).double());

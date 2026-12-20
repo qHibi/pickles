@@ -1,0 +1,4 @@
+AttributeError: 'P' has no field 'z'; declare it in the class body
+Line: 5, Column: 1
+  p.z = 1;
+  ^^^^^^^^

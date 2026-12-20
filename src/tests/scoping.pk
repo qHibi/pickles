@@ -1,0 +1,45 @@
+// assigning to a name that already exists updates it, even from inside a function
+counter = 0;
+bump(): void {
+	counter = counter + 1;
+}
+bump();
+bump();
+print(counter);
+
+// ...and from inside a block
+if true {
+	counter = counter + 10;
+}
+print(counter);
+
+// a function sees the scope it was written in, not the scope it was called from
+x = "global";
+show(): str {
+	return x;
+}
+wrapper(): str {
+	x: str = "local";
+	return show();
+}
+print(wrapper());
+
+// return stops the function straight away
+check(n: i32): void {
+	if n > 0 {
+		print("positive");
+		return;
+	}
+	print("not positive");
+}
+check(1);
+check(-1);
+
+// recursion
+depth(n: i32): i32 {
+	if n == 0 {
+		return 0;
+	}
+	return 1 + depth(n - 1);
+}
+print(depth(300));

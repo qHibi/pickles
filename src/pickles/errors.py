@@ -1,18 +1,64 @@
-from dataclasses import dataclass
-from lark import Token, Tree
-import sys
+"""Errors raised while running a pickles program.
 
-@dataclass
+Two kinds of exception live here:
+
+* ``Fault``   - raised by runtime code (values, builtins) that has no idea where
+                in the source it is running. It only carries a name and message.
+* ``PKError`` - a fault pinned to a source location, ready to print. The
+                interpreter turns every ``Fault`` into a ``PKError`` using the
+                innermost syntax node that was being evaluated.
+"""
+
+from __future__ import annotations
+
+from lark import Token, Tree
+
+
+class Fault(Exception):
+    """A runtime error that has not been given a source location yet."""
+
+    def __init__(self, error_name: str, message: str):
+        super().__init__(f"{error_name}: {message}")
+        self.error_name = error_name
+        self.message = message
+
+
 class PKError(Exception):
-    error_name: str
-    message: str
-    line: int
-    column: int
-    end_column: int | None = None
-    source: str = ""
+    """A user-facing error with a source location."""
+
+    def __init__(
+        self,
+        error_name: str,
+        message: str,
+        line: int = 1,
+        column: int = 1,
+        end_column: int | None = None,
+        source: str = "",
+    ):
+        super().__init__(f"{error_name}: {message}")
+        self.error_name = error_name
+        self.message = message
+        self.line = line
+        self.column = column
+        self.end_column = end_column
+        self.source = source
+
+    @classmethod
+    def at(
+        cls,
+        node: Token | Tree,
+        error_name: str,
+        message: str,
+        source: str = "",
+    ) -> PKError:
+        line, column, end_column = locate(node)
+        return cls(error_name, message, line, column, end_column, source)
 
     def format(self) -> str:
-        header = f"{self.error_name}: {self.message}\nLine: {self.line}, Column: {self.column}"
+        header = (
+            f"{self.error_name}: {self.message}\n"
+            f"Line: {self.line}, Column: {self.column}"
+        )
         if not self.source:
             return header
         lines = self.source.splitlines()
@@ -20,26 +66,23 @@ class PKError(Exception):
             return header
         src_line = lines[self.line - 1]
         width = max(1, (self.end_column or self.column + 1) - self.column)
-        pointer = " " * (self.column - 1) + "^" * width
-        return f"{header}\n  {src_line}\n  {pointer}"
+        # Keep tabs as tabs so the carets stay under the right characters.
+        indent = "".join("\t" if ch == "\t" else " " for ch in src_line[: self.column - 1])
+        return f"{header}\n  {src_line}\n  {indent}{'^' * width}"
 
-def send_error(
-    program,
-    node,
-    error_name,
-    message
-):
-    line = node.line if isinstance(node, Token) else node.meta.line
-    col = node.column if isinstance(node, Token) else node.meta.column
-    end_col = node.end_column if isinstance(node, Token) else node.meta.end_column
-    source = program.source
-    print(PKError(
-        error_name,
-        message,
-        line,
-        col,
-        end_col,
-        source
-    ).format())
-    sys.exit(-1)
+    def __str__(self) -> str:
+        return self.format()
 
+
+def locate(node: Token | Tree) -> tuple[int, int, int | None]:
+    """Return ``(line, column, end_column)`` for a token or a tree."""
+    if isinstance(node, Token):
+        return node.line, node.column, node.end_column
+
+    meta = node.meta
+    if getattr(meta, "empty", True):
+        return 1, 1, None
+    # A caret under a multi-line node would be meaningless, so only keep the
+    # end column when the node starts and ends on the same line.
+    end_column = meta.end_column if meta.end_line == meta.line else None
+    return meta.line, meta.column, end_column

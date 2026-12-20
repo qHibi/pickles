@@ -1,0 +1,6 @@
+f(): void {
+	break;
+}
+while true {
+	f();
+}

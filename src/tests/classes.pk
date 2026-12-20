@@ -1,0 +1,100 @@
+class Point {
+	x: i32 = 0;
+	y: i32 = 0;
+
+	init(x: i32, y: i32): void {
+		self.x = x;
+		self.y = y;
+	}
+
+	move(dx: i32, dy: i32): void {
+		self.x = self.x + dx;
+		self.y = self.y + dy;
+	}
+
+	sum(): i32 {
+		return self.x + self.y;
+	}
+
+	describe(): str {
+		return "(" + str(self.x) + ", " + str(self.y) + ")";
+	}
+}
+
+p = Point(1, 2);
+print(p.x, p.y);
+p.move(10, 20);
+print(p.describe());
+p.x = 100;
+print(p.sum());
+print(p);
+
+// instances are shared when assigned, but separate when constructed
+q = p;
+q.x = 0;
+print(p.x);
+a = Point(1, 1);
+b = Point(5, 5);
+a.move(1, 1);
+print(a.describe(), b.describe());
+print(p == p, p == a);
+
+// classes are types
+origin: Point = Point(0, 0);
+distance_sq(pt: Point): i32 {
+	return pt.x * pt.x + pt.y * pt.y;
+}
+print(distance_sq(Point(3, 4)), origin.sum());
+
+// field defaults make init optional
+class Counter {
+	count: i32 = 0;
+	step: i32 = 1;
+
+	tick(): i32 {
+		self.count = self.count + self.step;
+		return self.count;
+	}
+}
+c = Counter();
+c.tick();
+c.tick();
+print(c.tick());
+c.step = 10;
+print(c.tick());
+
+// every instance gets its own copy of a default
+class Bag {
+	items: list = [];
+
+	add(x: i32): void {
+		push(self.items, x);
+	}
+
+	size(): i32 {
+		return len(self.items);
+	}
+}
+b1 = Bag();
+b2 = Bag();
+b1.add(1);
+b1.add(2);
+b2.add(9);
+print(b1.size(), b2.size());
+
+// methods can call themselves through self, and a call can be chained
+class Maths {
+	fact(n: i32): i32 {
+		if n <= 1 {
+			return 1;
+		}
+		return n * self.fact(n - 1);
+	}
+}
+print(Maths().fact(5));
+
+// a field that was never set is undefined
+class Box {
+	content: str;
+}
+print(Box().content);
