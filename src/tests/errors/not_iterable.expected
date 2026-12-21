@@ -1,4 +1,5 @@
 [IterationError]: 'i32' is not iterable
+ | File: errors/not_iterable.pk
  | Line: 1, Column: 10
   for x in 5 {
            ^

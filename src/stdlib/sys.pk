@@ -1,0 +1,9 @@
+__python_sys = __import__(
+	"sys"
+);
+
+exit(exit_code: u8): void{
+	__python_sys.exit(exit_code);
+}
+
+argv = List(__python_sys.argv);

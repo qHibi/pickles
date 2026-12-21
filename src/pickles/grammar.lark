@@ -21,6 +21,9 @@ start: stmt*
      | return_stmt
      | break_stmt
      | continue_stmt
+     | use_stmt
+
+use_stmt : "use" ESCAPED_STRING ";"
 
 assign:         CNAME ":" type "=" expr ";"
 assign_implied: CNAME "=" expr ";"

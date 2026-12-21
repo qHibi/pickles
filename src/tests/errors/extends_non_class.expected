@@ -1,4 +1,5 @@
 [ClassError]: 'x' is not a class
+ | File: errors/extends_non_class.pk
  | Line: 2, Column: 17
   class A extends x {
                   ^

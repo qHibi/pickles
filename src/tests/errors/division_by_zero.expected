@@ -1,4 +1,5 @@
 [ZeroDivisionError]: Division by zero
+ | File: errors/division_by_zero.pk
  | Line: 1, Column: 7
   print(10 / (5 - 5));
         ^^^^^^^^^^^^

@@ -33,6 +33,7 @@ class PKError(Exception):
         column: int = 1,
         end_column: int | None = None,
         source: str = "",
+        source_path: str | None = None
     ):
         super().__init__(f"{error_name}: {message}")
         self.error_name = error_name
@@ -41,6 +42,7 @@ class PKError(Exception):
         self.column = column
         self.end_column = end_column
         self.source = source
+        self.source_path = source_path
 
     @classmethod
     def at(
@@ -49,16 +51,18 @@ class PKError(Exception):
         error_name: str,
         message: str,
         source: str = "",
+        path: str | None = None
     ) -> PKError:
         line, column, end_column = locate(node)
-        return cls(error_name, message, line, column, end_column, source)
+        return cls(error_name, message, line, column, end_column, source, path)
 
     def format(self) -> str:
         from .highlighter import highlight
         
         header = (
             f"[\x1b[1;31m{self.error_name}\x1b[0m]\x1b[1m: {self.message}\x1b[0m\n"
-            f"\x1b[1;92m | Line: \x1b[96m{self.line}\x1b[92m, Column: \x1b[96m{self.column}\x1b[0m"
+            f"\x1b[1;93m | File: {self.source_path or "REPL"}\n"
+            f"\x1b[92m | Line: \x1b[96m{self.line}\x1b[92m, Column: \x1b[96m{self.column}\x1b[0m"
         )
         if not self.source:
             return header

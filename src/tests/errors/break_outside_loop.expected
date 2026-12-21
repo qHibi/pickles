@@ -1,5 +1,6 @@
 before
 [BreakError]: 'break' used outside of a loop
+ | File: errors/break_outside_loop.pk
  | Line: 2, Column: 1
   break;
   ^^^^^^

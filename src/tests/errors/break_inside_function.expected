@@ -1,4 +1,5 @@
 [BreakError]: 'break' used outside of a loop
+ | File: errors/break_inside_function.pk
  | Line: 2, Column: 2
   	break;
   	^^^^^^

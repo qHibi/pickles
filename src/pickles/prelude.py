@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from .environment import Environment
 from .errors import Fault
-from .objects import Builtin
+from .objects import Builtin, Module
 from .values import List, Null, Number, PKObject, Range, Str
 
+import importlib, types
 
 def _print(*args: PKObject) -> PKObject:
     print(" ".join(arg.display() for arg in args))
@@ -53,6 +54,32 @@ def _pop(xs: PKObject) -> PKObject:
         raise Fault("IndexError", "pop() from an empty list")
     return items.pop()
 
+def _import(module: PKObject) -> PKObject:
+    if not isinstance(module, Str):
+        raise Fault(
+            "TypeError",
+            "__import__ macro takes a string not {module.type_label()!r}"
+        )
+    mod = importlib.import_module(module.value)
+
+    if hasattr(mod, "__all__"):
+        return {name: getattr(mod, name) for name in mod.__all__}
+
+    result = {}
+    for name, obj in vars(mod).items():
+        if name.startswith("_"):
+            continue
+        if isinstance(obj, types.ModuleType):
+            continue
+        obj_mod = getattr(obj, "__module__", None)
+        if obj_mod is not None and obj_mod != mod.__name__:
+            continue
+        result[name] = obj
+    return Module(
+        module.value,
+        result
+    )
+
 
 BUILTINS = [
     Builtin("print", _print, 0, None),
@@ -61,6 +88,8 @@ BUILTINS = [
     Builtin("range", _range, 1, 3),
     Builtin("push", _push, 2, 2),
     Builtin("pop", _pop, 1, 1),
+    Builtin("__import__", _import, 1, 1),
+    Builtin("List", List, 1, 1)
 ]
 
 

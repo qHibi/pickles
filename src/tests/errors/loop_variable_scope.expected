@@ -1,4 +1,5 @@
 [ReferenceError]: Variable: 'i' has not been initialized yet
+ | File: errors/loop_variable_scope.pk
  | Line: 3, Column: 7
   print(i);
         ^

@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 from lark import Token, Tree
 
@@ -25,6 +26,7 @@ from .objects import (
     Parameter,
     PKClass,
     SuperProxy,
+    Module
 )
 from .signals import BreakSignal, ContinueSignal, ControlFlow, ReturnSignal
 from .typecheck import accepts
@@ -48,8 +50,11 @@ MAX_CALL_DEPTH = 400
 
 
 class Program:
-    def __init__(self, source: str = ""):
+    def __init__(self, source: str = "", path: str = None, parser=None):
         self.source = source  # shown under error messages
+        self.source_path = path
+        self.parser = parser
+        
         self.globals = Environment()
         self.env = self.globals  # the scope code is currently running in
         self.call_depth = 0
@@ -66,7 +71,7 @@ class Program:
             raise self._stray_signal(signal) from None
 
     def error(self, node: Token | Tree, name: str, message: str) -> PKError:
-        return PKError.at(node, name, message, self.source)
+        return PKError.at(node, name, message, self.source, self.source_path)
 
     def _stray_signal(self, signal: ControlFlow) -> PKError:
         """A return/break/continue that reached somewhere it makes no sense."""
@@ -133,6 +138,50 @@ class Program:
         with self.using(Environment(self.env) if env is None else env):
             for statement in block.children:
                 self.execute(statement)
+
+    def exec_use_stmt(self, node: Tree) -> None:
+        abs_path = Path(__file__).parent.parent/"stdlib"
+        module_path = _decode_string(node.children[0].value)
+        if module_path.startswith("./"): # relative path
+            abs_path=Path.cwd()
+            module_path = module_path.removeprefix("./")
+        _paths = module_path.split("/")
+        parent, module = _paths[:-1], _paths[-1]
+        module_path = ""
+        for module in parent:
+            abs_path/=module
+            module_path+=module+"."
+            if not abs_path.exists():
+                raise Fault(
+                    "ImportError",
+                    f"Unable to find module {module_path!r}"
+                )
+        abs_path/=f"{module.removesuffix(".pk")}.pk"
+        if not abs_path.exists():
+            raise Fault(
+                "ImportError",
+                f"Unable to find module {module_path+module}\nOnly modules available in {abs_path.parent} are: {", ".join(map(lambda x: x.removesuffix(".pk"), abs_path.parent.glob("*.pk")))!r}"
+            )
+
+        self.load_from(
+            abs_path, module
+        )
+
+    def load_from(self, path, module_name):
+        src = path.read_text()
+        module_tree = self.parser.parse(src)
+
+        module = Program(src, path)
+        module.run(module_tree)
+
+        self.env.define(
+            module_name,
+            "module",
+            Module(
+                path,
+                module.env.variables
+            )
+        )
 
     # -------------------------------------------------------------- assignments
 

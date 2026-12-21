@@ -95,12 +95,17 @@ def parse(source: str):
         ) from None
 
 
-def run_source(source: str, program: Program | None = None) -> Program:
+def run_source(source: str, path: str, program: Program | None = None, show_ast=False) -> Program:
     """Parse and run ``source``. Raises ``PKError`` on any error."""
-    program = program or Program()
+    program = program or Program(
+        parser=build_parser()
+    )
     program.source = source
+    program.source_path = path
     try:
-        program.run(parse(source))
+        ast = parse(source)
+        if show_ast: print(ast)
+        program.run(ast)
     except RecursionError:
         raise PKError(
             "RecursionError", "Maximum recursion depth exceeded", source=source
@@ -108,10 +113,10 @@ def run_source(source: str, program: Program | None = None) -> Program:
     return program
 
 
-def run_file(path: str | Path) -> None:
+def run_file(path: str | Path, show_ast=False) -> None:
     sys.setrecursionlimit(RECURSION_LIMIT)
     try:
-        run_source(Path(path).read_text())
+        run_source(Path(path).read_text(), path, show_ast=show_ast)
     except PKError as error:
         print(error.format(), file=sys.stderr)
         sys.exit(1)
@@ -119,7 +124,9 @@ def run_file(path: str | Path) -> None:
 
 def repl() -> None:
     sys.setrecursionlimit(RECURSION_LIMIT)
-    program = Program()
+    program = Program(
+        parser=build_parser()
+    )
     ed = CodeEditor()
     while True:
         try:
@@ -136,17 +143,20 @@ def repl() -> None:
 def main() -> None:
     """``main`` runs a file if given one, otherwise starts the REPL."""
     if len(sys.argv) > 1:
-        run_file(sys.argv[1])
+        run_file(
+            sys.argv[1],
+            show_ast="-show-ast" in sys.argv
+        )
     else:
         repl()
 
 
-def run_and_capture(source: str) -> str:
+def run_and_capture(source: str, path: str) -> str:
     """Run ``source`` and return everything it printed, plus any error."""
     buffer = io.StringIO()
     with redirect_stdout(StripANSIStream(buffer)):
         try:
-            run_source(source)
+            run_source(source, path)
         except PKError as error:
             print(error.format())
     return buffer.getvalue()
@@ -191,7 +201,7 @@ def run_tests() -> None:
             continue
 
         expected = expected_file.read_text()
-        actual = run_and_capture(case.read_text())
+        actual = run_and_capture(case.read_text(), name)
         if overwrite:
             print(f"{ok}    {name}", end="\x1b[0m\n")
             expected_file.write_text(actual)

@@ -202,3 +202,22 @@ class SuperProxy(PKObject):
     def get_attribute(self, name: str) -> PKObject | None:
         method = self.parent.find_method(name)
         return BoundMethod(self.receiver, method) if method is not None else None
+
+class Module(PKObject):
+    """
+        Module imported from a file
+    """
+    type = "module"
+    def __init__(
+        self, path, members={}
+    ):
+        self.name = path.split("/")[-1].removesuffix(".pk")
+        self.path = path
+        self.members = members
+    def get_attribute(self, name):
+        if name not in self.members:
+            raise Fault(
+                "ModuleError",
+                f"{name!r} is not a member of module {self.name}"
+            )
+        return self.members[name]

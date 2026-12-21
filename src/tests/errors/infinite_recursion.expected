@@ -1,4 +1,5 @@
 [RecursionError]: Maximum call depth exceeded
+ | File: errors/infinite_recursion.pk
  | Line: 2, Column: 9
   	return f(n + 1);
   	       ^^^^^^^^

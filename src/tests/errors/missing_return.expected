@@ -1,4 +1,5 @@
 [ReturnError]: 'f' must return a value of type i32
+ | File: errors/missing_return.pk
  | Line: 3, Column: 7
   print(f());
         ^^^

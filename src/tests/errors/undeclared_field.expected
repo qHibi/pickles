@@ -1,4 +1,5 @@
 [AttributeError]: 'P' has no field 'z'; declare it in the class body
+ | File: errors/undeclared_field.pk
  | Line: 5, Column: 1
   p.z = 1;
   ^^^^^^^^

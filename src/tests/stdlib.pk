@@ -1,0 +1,4 @@
+use "sys";
+
+print(sys.argv[0]);
+sys.exit(-1);
