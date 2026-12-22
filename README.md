@@ -4,12 +4,27 @@ A small statically-typed scripting language, written in Python with
 [Lark](https://github.com/lark-parser/lark).
 
 ```
-uv run main                 # start the REPL
-uv run main program.pk      # run a file
-uv run test                 # run every src/tests/**/*.pk and compare with its .expected
-uv run compile program.pk -target lua -o program.lua    # translate to another language
-uv run compile -targets                                 # list the targets
+uv run pickles                          # start the REPL
+uv run pickles program.pk               # run a file (short for `pickles run program.pk`)
+uv run pickles test                     # run every src/tests/**/*.pk and compare with its .expected
+uv run pickles compile program.pk -o program.lua    # translate to another language
+uv run pickles --help                   # everything else
 ```
+
+## Command line
+
+One command, a few subcommands; every one has `--help`.
+
+| Command | What it does |
+|---|---|
+| `pickles [run] [file] [args...]` | Run a program (the REPL when there is no file). Everything after `file` is passed to the program as `sys.argv`. Options: `-b/--benchmark`, `--show-ast`. |
+| `pickles compile file -t lua -o out.lua` | Translate a program. `-t/--target` defaults to `lua`; `--list-targets` lists them. Without `-o` the result is printed. |
+| `pickles test [name ...]` | Run the tests whose path contains a name (all if none). `--overwrite` rewrites the `.expected` files; `--no-lua` skips the Lua comparison. |
+| `pickles highlight file` | Print a file with syntax colouring. |
+
+Mistakes on the command line are reported like the language's own errors
+(`[ArgumentError]: ...` with a hint). Help is coloured on a terminal; set
+`NO_COLOR` to turn that off.
 
 ## The language
 
@@ -144,6 +159,29 @@ Names starting with `_` are not reachable, a Python exception becomes a
 `ConversionError`. This gives a program the full power of Python, so only run
 programs you trust.
 
+### Preprocessor
+
+Code can differ per target with `#(if ...){ ... }` blocks, resolved before the
+program is parsed. `COMPILE_TARGET` is `"interpreter"` when a program runs and
+the target's name (`"lua"`) when it is compiled:
+
+```
+#(if COMPILE_TARGET == "interpreter") {
+	sys = __import__("sys");          // Python only
+}
+#(else if COMPILE_TARGET == "lua") {
+	exit(code: i32): void { __lua("os.exit(code)"); }
+}
+#(else) {
+	// every other target
+}
+```
+
+Conditions use names, `"strings"`, `==`, `!=`, `&&`, `||`, `!` and parentheses, and
+blocks nest. Blocks that are not taken are blanked out, so line numbers in error
+messages stay right. In a block for the Lua target, `__lua("expression")` pastes
+Lua into the output. The standard library uses all of this: see `src/stdlib/sys.pk`.
+
 ### Errors
 
 Syntax and lexer errors say what is wrong and how to fix it:
@@ -159,14 +197,20 @@ Syntax and lexer errors say what is wrong and how to fix it:
 
 ## Compiling
 
-`uv run compile file.pk -target lua -o file.lua` writes a self-contained Lua 5.3+
+`uv run pickles compile file.pk -t lua -o file.lua` writes a self-contained Lua 5.3+
 program (the small runtime it needs is embedded). Without `-o` it prints to stdout.
 
-The Lua target does not support `use` or `__import__` (they report a
-`CompileError`), and it does not check types at run time. Every number is a
+`use "./x"` becomes `require("x")`: every module a program uses is compiled to a
+file of its own, written next to the output together with a shared
+`pickles_runtime.lua` (so `-o` is needed; a program without `use` is one
+self-contained file). Modules keep their behaviour: a name is read from the
+module when you use it, so changes made by the module's own functions are seen.
+
+`__import__` loads Python modules, so it is a `CompileError` for Lua. It does
+not have to be: see the preprocessor. The target also does not check types at
+run time. Every number is a
 wrapped i32, `/` and `%` round toward zero, and the output matches the
-interpreter on the test programs (`uv run test` also runs them through Lua when
-`lupa` is installed or a `lua` program is on the PATH).
+interpreter on the test programs (`pickles test` also runs them through Lua with `lupa`).
 
 Targets live in `src/pickles/compilers/`. To add one, add a module there that
 subclasses `Compiler` and is decorated with `@register` (see `base.py`); it is
@@ -178,7 +222,8 @@ discovered automatically.
 src/pickles/
   grammar.lark      the grammar
   syntax.py         parsing, and the hints for syntax / lexer errors
-  cli.py            running files, the REPL, the test runner, the compile command
+  cli/              the `pickles` command: app.py (argparse), commands.py, testing.py, formatter.py
+  preprocess.py     #(if ...) blocks
   interpreter.py    Program: evaluates statements and expressions
   modules.py        finding the file a `use` refers to
   interop.py        the Python bridge behind __import__

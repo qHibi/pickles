@@ -1,0 +1,4 @@
+#(if COMPILE_TARGET == "lua") {
+  a = 1;
+}
+x = ;

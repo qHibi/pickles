@@ -26,6 +26,7 @@ from lark.exceptions import (
 from lark.lexer import PatternStr
 
 from .errors import PKError
+from .preprocess import INTERPRETER, preprocess
 
 # ------------------------------------------------------------------------ parser
 
@@ -41,10 +42,14 @@ def build_parser() -> Lark:
     )
 
 
-def parse(source: str, path: str | None = None) -> Tree:
-    """Parse ``source``. Raises a ``PKError`` that explains what is wrong."""
+def parse(source: str, path: str | None = None, target: str = INTERPRETER) -> Tree:
+    """Parse ``source`` as it reads for ``target`` (see ``preprocess``).
+
+    Raises a ``PKError`` that explains what is wrong.
+    """
+    code = preprocess(source, target, path)  # same length and lines as ``source``
     try:
-        return build_parser().parse(source)
+        return build_parser().parse(code)
     except UnexpectedInput as error:
         raise explain(error, source, path) from None
 

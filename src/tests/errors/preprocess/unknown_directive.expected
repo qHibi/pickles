@@ -1,0 +1,6 @@
+[PreprocessorError]: Unknown directive
+ | File: errors/preprocess/unknown_directive.pk
+ | Line: 1, Column: 1
+  #(unless COMPILE_TARGET == "lua") { print(1); }
+  ^^
+ = hint: Directives are `#(if CONDITION){ ... }`, `#(else if CONDITION){ ... }` and `#(else){ ... }`.

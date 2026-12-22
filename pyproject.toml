@@ -16,10 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
-test  = "pickles:run_tests"
-main  = "pickles:main"
-color = "pickles:show_color"
-compile = "pickles:compile_main"
+pickles = "pickles:main"
 
 [build-system]
 requires = ["uv_build>=0.12.1,<0.13.0"]

@@ -1,0 +1,5 @@
+[SyntaxError]: Expected a value, found ';'
+ | File: errors/preprocess/error_after_block.pk
+ | Line: 4, Column: 5
+  x = ;
+      ^

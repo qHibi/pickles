@@ -1,0 +1,1 @@
+#(unless COMPILE_TARGET == "lua") { print(1); }

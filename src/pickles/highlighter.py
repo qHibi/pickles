@@ -31,7 +31,7 @@ CONSTANTS = {"true", "false"}
 # type names that are not integer types: `x: str`, `f(): void`, `p: class`
 OTHER_TYPES = {"str", "bool", "list", "void", "class", "function", "range"}
 PSEUDO_VARIABLES = {"self", "super"}
-BUILTIN_NAMES = {builtin.name for builtin in BUILTINS}
+BUILTIN_NAMES = {builtin.name for builtin in BUILTINS} | {"__lua"}
 TYPE_NAMES = OTHER_TYPES | set(INT_SPECS)
 
 IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -65,6 +65,8 @@ class PicklesLexer(RegexLexer):
             (r"\s+", Whitespace),
             (r"//[^\n]*", Comment.Single),
             (r"/\*", Comment.Multiline, "comment"),
+            # #(if COMPILE_TARGET == "lua") -- see preprocess.py
+            (r'#\((?:[^()"]|"[^"\n]*"|\([^()]*\))*\)', Comment.Preproc),
             (r'"(?:[^"\\\n]|\\.)*"', String.Double),
             (r'"', Error),  # a string that never closes
             (r"\d+(?![\w.])", Number.Integer),

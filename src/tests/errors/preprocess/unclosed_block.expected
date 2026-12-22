@@ -1,0 +1,6 @@
+[PreprocessorError]: This '{' is never closed
+ | File: errors/preprocess/unclosed_block.pk
+ | Line: 1, Column: 39
+  #(if COMPILE_TARGET == "interpreter") {
+                                        ^
+ = hint: Add a matching '}'.

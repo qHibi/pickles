@@ -1,0 +1,6 @@
+[PreprocessorError]: This directive has no condition
+ | File: errors/preprocess/no_condition.pk
+ | Line: 1, Column: 5
+  #(if) { print(1); }
+      ^
+ = hint: Write one, e.g.  #(if COMPILE_TARGET == "lua"){ ... }

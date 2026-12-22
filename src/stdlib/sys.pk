@@ -1,13 +1,25 @@
 // Python's `sys`, for pickles programs.
 //
-// `__import__` hands back the real Python module; whatever it returns is
-// converted for pickles automatically (argv is already a pickles list of str).
+// Each target gets its own implementation (see preprocess.py). The interpreter
+// borrows Python's module; compiled Lua programs use Lua's own `arg` and `os`.
 // Names that start with `_` are private to this file.
 
-__python_sys = __import__("sys");
+#(if COMPILE_TARGET == "interpreter") {
+	// `__import__` hands back the real Python module; whatever it returns is
+	// converted for pickles automatically (argv is already a pickles list of str).
+	__python_sys = __import__("sys");
 
-argv = __python_sys.argv;
+	argv = __python_sys.argv;
 
-exit(code: i32): void {
-	__python_sys.exit(code);
+	exit(code: i32): void {
+		__python_sys.exit(code);
+	}
+}
+
+#(if COMPILE_TARGET == "lua") {
+	argv = __lua("__pk.argv()");
+
+	exit(code: i32): void {
+		__lua("os.exit(code)");
+	}
 }

@@ -28,15 +28,42 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from lark import Token, Tree
 
-from ..errors import PKError, did_you_mean
+from ..errors import Fault, PKError, did_you_mean
+from ..modules import display_path, resolve_module
 from ..syntax import parse
 
 
 class CompileError(PKError):
     """The program is valid pickles, but this target cannot express it."""
+
+
+@dataclass
+class Output:
+    """What compiling a program produces.
+
+    ``main`` is the text of the program itself. ``files`` holds everything else
+    the program needs to run (compiled modules, a runtime), keyed by path
+    relative to the folder ``main`` is written to.
+    """
+
+    main: str
+    files: dict[str, str] = field(default_factory=dict)
+
+
+class Session:
+    """State shared by every file compiled for one program."""
+
+    def __init__(self, target: str, root: Path):
+        self.target = target
+        self.root = root                    # the folder of the main file
+        self.loading: list[Path] = []       # modules being compiled right now
+        self.units: dict[Path, str] = {}    # compiled module -> the file it went to
+        self.files: dict[str, str] = {}     # every extra output file
 
 
 class Emitter:
@@ -69,15 +96,80 @@ class Compiler(ABC):
     extension: str = ""    # including the dot
     description: str = ""
 
-    def __init__(self, source: str = "", path: str | None = None):
+    def __init__(
+        self,
+        source: str = "",
+        path: str | None = None,
+        directory: Path | str | None = None,
+        session: Session | None = None,
+    ):
+        """``directory`` is where ``use "./x"`` looks (default: next to ``path``)."""
         self.source = source
         self.path = path
+        if directory is not None:
+            self.directory = Path(directory).resolve()
+        elif path is not None and Path(path).is_file():
+            self.directory = Path(path).resolve().parent
+        else:
+            self.directory = Path.cwd()
+        self.session = session or Session(self.name, self.directory)
 
     # ------------------------------------------------------------- the target
 
     @abstractmethod
     def compile(self, tree: Tree) -> str:
         """Return the translated program."""
+
+    # ----------------------------------------------------------------- modules
+    #
+    # A target that can express `use` overrides these two and calls
+    # `import_module(node, spec)` from its `stmt_use_stmt`.
+
+    def compile_module(self, tree: Tree, path: Path) -> str:
+        """Translate the module at ``path`` (its tree is ``tree``) to a file's text."""
+        raise NotImplementedError
+
+    def module_file(self, path: Path) -> str:
+        """Where, relative to the output folder, the module at ``path`` is written."""
+        raise NotImplementedError
+
+    def import_module(self, node: Tree, spec: str) -> Path:
+        """Find, compile (once) and record the module named ``spec``; return its path."""
+        session = self.session
+        try:
+            path = resolve_module(spec, self.directory)
+            if path in session.loading:
+                cycle = [*session.loading[session.loading.index(path):], path]
+                raise Fault(
+                    "ImportError",
+                    "Circular import: " + " -> ".join(p.name for p in cycle),
+                    "Two modules cannot use each other. Move what they share into a third "
+                    "module that both of them use.",
+                )
+        except Fault as fault:
+            raise CompileError.at(
+                node, fault.error_name, fault.message, self.source, self.path, fault.hint
+            ) from None
+        if path in session.units:
+            return path
+
+        shown = display_path(path)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise self.error(node, f"Cannot read {shown}: {error}") from None
+        tree = parse(text, shown, self.name)  # a syntax error here names the module's file
+
+        session.loading.append(path)
+        try:
+            unit = type(self)(text, shown, directory=path.parent, session=session)
+            code = unit.compile_module(tree, path)
+        finally:
+            session.loading.pop()
+        filename = self.module_file(path)
+        session.units[path] = filename
+        session.files[filename] = code
+        return path
 
     # ------------------------------------------------------------ tree walking
 
@@ -113,8 +205,18 @@ class Compiler(ABC):
     # --------------------------------------------------------------- shortcuts
 
     @classmethod
+    def compile_bundle(
+        cls, source: str, path: str | None = None, directory: Path | str | None = None
+    ) -> Output:
+        """Compile a program and everything it ``use``s."""
+        compiler = cls(source, path, directory)
+        main = compiler.compile(parse(source, path, cls.name))
+        return Output(main, compiler.session.files)
+
+    @classmethod
     def compile_source(cls, source: str, path: str | None = None) -> str:
-        return cls(source, path).compile(parse(source, path))
+        """Just the program's own text (see ``compile_bundle`` for its modules)."""
+        return cls.compile_bundle(source, path).main
 
 
 # ------------------------------------------------------------------- registry

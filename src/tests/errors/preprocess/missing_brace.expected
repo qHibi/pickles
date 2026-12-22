@@ -1,0 +1,6 @@
+[PreprocessorError]: Expected '{' after the condition
+ | File: errors/preprocess/missing_brace.pk
+ | Line: 1, Column: 29
+  #(if COMPILE_TARGET == "lua") print(1);
+                              ^
+ = hint: The code controlled by a directive goes inside braces:  #(if X == "y"){ ... }

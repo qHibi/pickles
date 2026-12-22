@@ -8,7 +8,7 @@ See ``base.py`` for how to write one.
 import importlib
 import pkgutil
 
-from .base import CompileError, Compiler, Emitter, available, get_compiler, register
+from .base import CompileError, Compiler, Emitter, Output, Session, available, get_compiler, register
 
 for _module in pkgutil.iter_modules(__path__):
     if _module.name != "base" and not _module.name.startswith("_"):
@@ -20,11 +20,19 @@ def compile_source(source: str, target: str, path: str | None = None) -> str:
     return get_compiler(target).compile_source(source, path)
 
 
+def compile_bundle(source: str, target: str, path: str | None = None, directory=None) -> Output:
+    """Like ``compile_source``, but also returns the modules the program uses."""
+    return get_compiler(target).compile_bundle(source, path, directory)
+
+
 __all__ = [
     "CompileError",
     "Compiler",
     "Emitter",
+    "Output",
+    "Session",
     "available",
+    "compile_bundle",
     "compile_source",
     "get_compiler",
     "register",

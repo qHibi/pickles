@@ -1,0 +1,31 @@
+// Code can differ per target; both branches here must give the same answers.
+// `__lua("...")` pastes Lua into the compiled output (and only exists there).
+
+#(if COMPILE_TARGET == "interpreter") {
+	shout(text: str): str { return text + "!"; }
+}
+#(else if COMPILE_TARGET == "lua") {
+	shout(text: str): str { return __lua("text .. '!'"); }
+}
+#(else) {
+	this_is_never_compiled(): void { }
+}
+
+print(shout("hello"));
+
+// conditions: !=, &&, ||, !, parentheses, and nesting
+#(IF COMPILE_TARGET != "wasm" && (COMPILE_TARGET == "lua" || COMPILE_TARGET == "interpreter")) {
+	print("known target");
+	#(if !(COMPILE_TARGET == "lua")) {
+		print("nested if");
+	}
+	#(else) {
+		print("nested if");
+	}
+}
+
+// braces and directives inside strings and comments are not directives
+#(if COMPILE_TARGET == "never") {
+	print("}");   // }
+}
+print("#(if x){ }");

@@ -37,6 +37,8 @@ local function type_label(v)
   if getmetatable(v) == Range then return "range" end
   if is_class(v) then return "class" end
   if is_instance(v) then return getmetatable(v).__name end
+  local mt = getmetatable(v)
+  if mt and rawget(mt, "__module") then return "module" end
   return t
 end
 
@@ -113,6 +115,7 @@ function display(v)
     if v.step == 1 then return "range(" .. v.start .. ", " .. v.stop .. ")" end
     return "range(" .. v.start .. ", " .. v.stop .. ", " .. v.step .. ")"
   end
+  if mt and rawget(mt, "__module") then return "<module " .. mt.__module .. ">" end
   if is_class(v) then return "<class " .. v.__name .. ">" end
   if is_instance(v) then return "<" .. mt.__name .. " instance>" end
   return tostring(v)
@@ -316,6 +319,37 @@ function M.class(name, parent, fields)
   local cls = { __name = name, __parent = parent, __fields = fields, __is_class = true }
   cls.__index = cls
   return setmetatable(cls, { __index = parent, __call = construct })
+end
+
+-- ------------------------------------------------------------------ modules
+
+-- What `use` hands back: names are read through getters, so they are never stale.
+function M.module(name, getters)
+  local mt = { __module = name }
+  mt.__index = function(_, key)
+    if type(key) == "string" and key:sub(1, 1) == "_" then
+      raise("ModuleError", "'" .. key .. "' is private to module '" .. name .. "'")
+    end
+    local get = getters[key]
+    if get == nil then
+      raise("ModuleError", "Module '" .. name .. "' has no member '" .. tostring(key) .. "'")
+    end
+    return get()
+  end
+  mt.__newindex = function(_, key)
+    raise("AttributeError", "Cannot set attribute '" .. tostring(key) .. "' on 'module'")
+  end
+  return setmetatable({}, mt)
+end
+
+-- The command line as a pickles list: the script, then its arguments (like Python's argv).
+function M.argv()
+  local args, list = rawget(_G, "arg") or {}, { n = 0 }
+  for i = 0, #args do
+    list.n = list.n + 1
+    list[list.n] = args[i]
+  end
+  return setmetatable(list, List)
 end
 
 return M
