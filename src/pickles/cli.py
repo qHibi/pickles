@@ -7,6 +7,7 @@ import io
 import os
 import sys
 import re
+import time
 
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -89,7 +90,12 @@ def run_source(
     try:
         ast = parse(source, shown)
         if show_ast: print(ast)
-        program.run(ast)
+        if "-benchmark" in sys.argv:
+            old = time.perf_counter()
+            program.run(ast)
+            print(f"\x1b[1;39m[\x1b[94mDEBUG\x1b[39m] Took \x1b[93m{time.perf_counter()-old:.6f}s\x1b[39m to run.\x1b[0m")
+        else:
+            program.run(ast)
     except RecursionError:
         raise PKError(
             "RecursionError",
