@@ -1,0 +1,7 @@
+[SyntaxError]: A function needs a return type
+ | File: errors/syntax/no_return_type.pk
+ | Line: 1, Column: 11
+  f(a: i32) { }
+            ^
+ = hint: Write the type the function returns after the parameters, or `void` if it returns nothing:
+           name(a: i32): i32 { ... }

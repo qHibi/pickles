@@ -1,0 +1,6 @@
+[SyntaxError]: Expected a value, found ')'
+ | File: errors/syntax/empty_call_arg.pk
+ | Line: 1, Column: 11
+  print(1 + );
+            ^
+ = hint: '+' needs a value on its right-hand side.

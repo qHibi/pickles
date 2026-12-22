@@ -1,0 +1,2 @@
+use "../../_modules/mathx";
+print(PI_ISH);

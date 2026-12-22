@@ -1,0 +1,7 @@
+[SyntaxError]: Expected '{' before 'print'
+ | File: errors/syntax/if_no_braces.pk
+ | Line: 1, Column: 6
+  if x print(1);
+       ^^^^^
+ = hint: The body of `if`, `else`, `while`, `for`, functions and classes goes inside braces:
+           while cond { ... }

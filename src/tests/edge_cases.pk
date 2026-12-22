@@ -1,0 +1,28 @@
+total = 0;
+for i = 0; i < 6; i = i + 1 {
+  if i % 2 == 0 { continue; }
+  total = total + i;
+}
+print(total);
+fs = [];
+for x in range(3) { y: i32 = x * 10; push(fs, y); }
+print(fs, len(fs), fs[-1]);
+counter = 0;
+bump(): void { counter = counter + 1; }
+bump(); bump();
+later_def(): i32 { return later; }
+later = 7;
+print(counter, later_def());
+nothing(): void { }
+print(nothing(), "a" + "b", -7 / 2, -7 % 3, 2147483647 + 1);
+s = "héllo";
+for c in s { print(c); }
+print(s[1], len(s), [1, [2, "x"]], [1,2] == [1,2], 3 > 2);
+if "" { print("no"); } else if [] { print("no2"); } else { print("else"); }
+class A { v: i32 = 1; init(): void { } hi(): str { return "A"; } }
+class B extends A { hi(): str { return super.hi() + "B"; } }
+print(B().hi(), B().v);
+end = 5; print(end);
+x = 1;
+while true { x = x * 3; if x > 100 { break; } }
+print(x);

@@ -23,7 +23,8 @@ start: stmt*
      | continue_stmt
      | use_stmt
 
-use_stmt : "use" ESCAPED_STRING ";"
+// use "sys";            use "./helpers" as h;
+use_stmt: "use" ESCAPED_STRING ["as" CNAME] ";"
 
 assign:         CNAME ":" type "=" expr ";"
 assign_implied: CNAME "=" expr ";"
@@ -60,7 +61,9 @@ param: CNAME ":" type
      | CNAME ":" "&" type -> reference_param
 
 // class Dog extends Animal { name: str = "x"; init(...): void { ... } }
-class_decl: "class" CNAME ["extends" CNAME] "{" class_member* "}"
+// class Dog extends animals.Animal { ... }      (a class from a module)
+class_decl: "class" CNAME ["extends" parent] "{" class_member* "}"
+parent: CNAME ("." CNAME)*
 ?class_member: field_decl | fn_decl
 field_decl: CNAME ":" type ["=" expr] ";"
 

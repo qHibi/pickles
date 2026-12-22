@@ -1,0 +1,6 @@
+[SyntaxError]: '+=' is not an operator
+ | File: errors/syntax/plus_equals.pk
+ | Line: 2, Column: 3
+  x += 2;
+    ^^
+ = hint: There are no compound assignments. Write `x = x + value;`.

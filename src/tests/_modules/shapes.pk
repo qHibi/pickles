@@ -1,0 +1,22 @@
+// Uses another module by a path relative to this file, and extends its class.
+use "./geometry/base" as base;
+
+class Square extends base.Shape {
+	side: i32 = 1;
+
+	init(side: i32): void {
+		self.side = side;
+	}
+
+	name(): str {
+		return "square";
+	}
+
+	area(): i32 {
+		return self.side * self.side;
+	}
+}
+
+describe(s: Shape): str {
+	return s.name() + " with area " + str(s.area());
+}

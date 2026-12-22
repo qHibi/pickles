@@ -7,6 +7,8 @@ A small statically-typed scripting language, written in Python with
 uv run main                 # start the REPL
 uv run main program.pk      # run a file
 uv run test                 # run every src/tests/**/*.pk and compare with its .expected
+uv run compile program.pk -target lua -o program.lua    # translate to another language
+uv run compile -targets                                 # list the targets
 ```
 
 ## The language
@@ -99,15 +101,89 @@ pet: Animal = d;                          // a subclass instance fits its parent
 
 ### Built-in functions
 
-`print(...)`, `str(x)`, `len(x)`, `range(...)`, `push(list, x)`, `pop(list)`.
+`print(...)`, `str(x)`, `len(x)`, `range(...)`, `push(list, x)`, `pop(list)`,
+and `__import__("name")` (see Python modules below).
+
+### Modules
+
+```
+use "sys";                      // a standard module (src/stdlib/sys.pk)
+use "./helpers";                // a file next to this one
+use "../lib/shapes" as shapes;  // choose the name you get it under
+
+print(helpers.double(21));
+class Square extends shapes.Shape { }    // classes can come from modules
+```
+
+- A path starting with `./`, `../` or `/` is relative to the file that says `use`;
+  a bare name is looked up in the standard library only.
+- A file runs once, the first time it is used. Using it again gives the same module.
+- A module has a scope of its own: it cannot see (or clobber) the importer's names.
+- Names starting with `_` are private to their module.
+- Two modules that use each other are an error (a circular import).
+- An error inside a module is reported against that module's file.
+
+### Python modules
+
+`__import__` loads any Python module. Python values become pickles values and
+back: `None`, bools, ints (i32/i64/u64), strings, lists, tuples (as lists) and
+ranges convert; anything else (dicts, `Fraction`, ...) stays an opaque handle
+that keeps its methods, attributes, indexing, iteration and operators. pickles
+functions can be passed to Python as callbacks.
+
+```
+math = __import__("math");
+print(math.gcd(12, 18));                  // 6
+fractions = __import__("fractions");
+print(fractions.Fraction(1, 2) + fractions.Fraction(1, 3));   // 5/6
+print(__import__("functools").reduce(add, [1, 2, 3]));        // add is a pickles function
+```
+
+Names starting with `_` are not reachable, a Python exception becomes a
+`PythonError`, and a Python integer that does not fit in 64 bits is a
+`ConversionError`. This gives a program the full power of Python, so only run
+programs you trust.
+
+### Errors
+
+Syntax and lexer errors say what is wrong and how to fix it:
+
+```
+[SyntaxError]: Unknown keyword 'elif'
+ | Line: 2, Column: 1
+  elif y { }
+  ^^^^
+ = hint: Chain conditions with `else if`:
+           if a { ... } else if b { ... } else { ... }
+```
+
+## Compiling
+
+`uv run compile file.pk -target lua -o file.lua` writes a self-contained Lua 5.3+
+program (the small runtime it needs is embedded). Without `-o` it prints to stdout.
+
+The Lua target does not support `use` or `__import__` (they report a
+`CompileError`), and it does not check types at run time. Every number is a
+wrapped i32, `/` and `%` round toward zero, and the output matches the
+interpreter on the test programs (`uv run test` also runs them through Lua when
+`lupa` is installed or a `lua` program is on the PATH).
+
+Targets live in `src/pickles/compilers/`. To add one, add a module there that
+subclasses `Compiler` and is decorated with `@register` (see `base.py`); it is
+discovered automatically.
 
 ## Source layout
 
 ```
 src/pickles/
   grammar.lark      the grammar
-  cli.py            parser setup, running files, the REPL, the test runner
+  syntax.py         parsing, and the hints for syntax / lexer errors
+  cli.py            running files, the REPL, the test runner, the compile command
   interpreter.py    Program: evaluates statements and expressions
+  modules.py        finding the file a `use` refers to
+  interop.py        the Python bridge behind __import__
+  highlighter.py    syntax colouring (errors, REPL)
+  compilers/        compiler targets (lua.py, plus base.py to write more)
   values.py         numbers, strings, bools, lists, ranges
   objects.py        functions, classes, instances, super
   environment.py    variables and scopes

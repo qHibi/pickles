@@ -1,0 +1,6 @@
+[LexError]: Unknown symbol '|'
+ | File: errors/syntax/pipe.pk
+ | Line: 1, Column: 6
+  if a || b { }
+       ^
+ = hint: There is no '|' or '||' operator yet. Nest `if` statements to combine conditions.

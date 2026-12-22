@@ -92,10 +92,20 @@ class PKObject:
     def unary(self, op: str):
         return NotImplemented
 
+    def reflected_binary(self, op: str, left: PKObject):
+        """Second chance for ``left <op> self`` when ``left`` can't do it."""
+        return NotImplemented
+
     # -- attributes, containers, iteration ------------------------------------
 
     def get_attribute(self, name: str) -> PKObject | None:
         return None
+
+    def set_attribute(self, name: str, value: PKObject) -> None:
+        raise Fault(
+            "AttributeError",
+            f"Cannot set attribute {name!r} on {self.type_label()!r}",
+        )
 
     def iterate(self) -> Iterator[PKObject]:
         raise Fault("IterationError", f"{self.type_label()!r} is not iterable")

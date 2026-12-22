@@ -1,0 +1,6 @@
+[LexError]: Unknown symbol '#'
+ | File: errors/syntax/hash_comment.pk
+ | Line: 1, Column: 1
+  # comment
+  ^
+ = hint: Comments start with `//` (to the end of the line) or `/* ... */`.

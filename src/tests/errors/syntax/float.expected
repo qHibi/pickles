@@ -1,0 +1,6 @@
+[SyntaxError]: Decimal numbers are not supported
+ | File: errors/syntax/float.pk
+ | Line: 1, Column: 5
+  x = 3.14;
+      ^^^^
+ = hint: Pickles only has whole numbers (i8 ... u64) for now.

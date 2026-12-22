@@ -1,0 +1,6 @@
+[LexError]: Unterminated comment
+ | File: errors/syntax/unterminated_comment.pk
+ | Line: 1, Column: 8
+  x = 1; /* never closed
+         ^^
+ = hint: This /* comment is never closed. End it with */ .

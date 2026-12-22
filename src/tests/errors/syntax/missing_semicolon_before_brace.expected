@@ -1,0 +1,6 @@
+[SyntaxError]: Missing ';' after '5'
+ | File: errors/syntax/missing_semicolon_before_brace.pk
+ | Line: 2, Column: 8
+    x = 5
+         ^
+ = hint: Every statement ends with ';'.

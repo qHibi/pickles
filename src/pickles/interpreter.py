@@ -14,21 +14,24 @@ from pathlib import Path
 
 from lark import Token, Tree
 
-from .prelude import install_builtins
 from .environment import Environment
 from .errors import Fault, PKError
+from .interop import PyObject
+from .modules import binding_name, display_path, resolve_module
 from .objects import (
     BoundMethod,
     Builtin,
     Field,
     Function,
     Instance,
+    Module,
     Parameter,
     PKClass,
     SuperProxy,
-    Module
 )
+from .prelude import install_builtins
 from .signals import BreakSignal, ContinueSignal, ControlFlow, ReturnSignal
+from .syntax import keywords, parse
 from .typecheck import accepts
 from .values import Bool, List, Null, Number, PKObject, Str
 
@@ -50,15 +53,23 @@ MAX_CALL_DEPTH = 400
 
 
 class Program:
-    def __init__(self, source: str = "", path: str = None, parser=None):
-        self.source = source  # shown under error messages
+    def __init__(self, source: str = "", path: str | None = None, directory: Path | None = None):
+        # Which file is running: its text and name (shown under error messages)
+        # and its folder (where a relative ``use "./x"`` is looked up).
+        self.source = source
         self.source_path = path
-        self.parser = parser
-        
-        self.globals = Environment()
+        self.source_dir = Path(directory) if directory is not None else Path.cwd()
+
+        # Builtins live one scope above the program's own names, so a module's
+        # scope holds exactly what that module defined.
+        self.builtins = Environment()
+        install_builtins(self.builtins)
+        self.globals = Environment(self.builtins)
         self.env = self.globals  # the scope code is currently running in
         self.call_depth = 0
-        install_builtins(self.globals)
+
+        self.modules: dict[Path, Module] = {}  # loaded modules, by file
+        self.loading: list[Path] = []          # modules being loaded right now
 
     # ------------------------------------------------------------------ running
 
@@ -70,8 +81,17 @@ class Program:
         except ControlFlow as signal:
             raise self._stray_signal(signal) from None
 
-    def error(self, node: Token | Tree, name: str, message: str) -> PKError:
-        return PKError.at(node, name, message, self.source, self.source_path)
+    def error(
+        self, node: Token | Tree, name: str, message: str, hint: str | None = None
+    ) -> PKError:
+        return PKError.at(node, name, message, self.source, self.source_path, hint)
+
+    def origin(self) -> tuple:
+        """Which file is running, in the form a Function remembers it."""
+        return self.source, self.source_path, self.source_dir
+
+    def _set_origin(self, origin: tuple) -> None:
+        self.source, self.source_path, self.source_dir = origin
 
     def _stray_signal(self, signal: ControlFlow) -> PKError:
         """A return/break/continue that reached somewhere it makes no sense."""
@@ -101,7 +121,7 @@ class Program:
         try:
             return handler(node)
         except Fault as fault:
-            raise self.error(node, fault.error_name, fault.message) from None
+            raise self.error(node, fault.error_name, fault.message, fault.hint) from None
 
     def _evaluate_token(self, token: Token) -> PKObject:
         match token.type:
@@ -139,49 +159,65 @@ class Program:
             for statement in block.children:
                 self.execute(statement)
 
+    # ------------------------------------------------------------------ modules
+
     def exec_use_stmt(self, node: Tree) -> None:
-        abs_path = Path(__file__).parent.parent/"stdlib"
-        module_path = _decode_string(node.children[0].value)
-        if module_path.startswith("./"): # relative path
-            abs_path=Path.cwd()
-            module_path = module_path.removeprefix("./")
-        _paths = module_path.split("/")
-        parent, module = _paths[:-1], _paths[-1]
-        module_path = ""
-        for module in parent:
-            abs_path/=module
-            module_path+=module+"."
-            if not abs_path.exists():
-                raise Fault(
-                    "ImportError",
-                    f"Unable to find module {module_path!r}"
-                )
-        abs_path/=f"{module.removesuffix(".pk")}.pk"
-        if not abs_path.exists():
+        spec_token, alias = node.children
+        spec = _decode_string(spec_token)
+
+        name = str(alias) if alias is not None else binding_name(spec)
+        if not name.isidentifier() or name in keywords():
             raise Fault(
                 "ImportError",
-                f"Unable to find module {module_path+module}\nOnly modules available in {abs_path.parent} are: {", ".join(map(lambda x: x.removesuffix(".pk"), abs_path.parent.glob("*.pk")))!r}"
+                f"{name!r} cannot be used as a name",
+                f'Choose a name for the module yourself:  use "{spec}" as my_module;',
             )
 
-        self.load_from(
-            abs_path, module
-        )
+        path = resolve_module(spec, self.source_dir)
+        self.env.define(name, "module", self.load_module(path))
 
-    def load_from(self, path, module_name):
-        src = path.read_text()
-        module_tree = self.parser.parse(src)
+    def load_module(self, path: Path) -> Module:
+        """Run the file at ``path`` once and return what it defined.
 
-        module = Program(src, path)
-        module.run(module_tree)
-
-        self.env.define(
-            module_name,
-            "module",
-            Module(
-                path,
-                module.env.variables
+        A module has a scope of its own, so it cannot see (or clobber) the names
+        of the file that uses it. Using a module again gives back the same
+        ``Module``; its code does not run a second time.
+        """
+        if path in self.modules:
+            return self.modules[path]
+        if path in self.loading:
+            cycle = [*self.loading[self.loading.index(path):], path]
+            raise Fault(
+                "ImportError",
+                "Circular import: " + " -> ".join(p.name for p in cycle),
+                "Two modules cannot use each other. Move what they share into a third "
+                "module that both of them use.",
             )
-        )
+
+        shown = display_path(path)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise Fault("ImportError", f"Cannot read {shown}: {error}") from None
+        tree = parse(text, shown)  # a syntax error here names the module's file
+
+        env = Environment(self.builtins)
+        caller = self.origin()
+        self.loading.append(path)
+        self._set_origin((text, shown, path.parent))
+        try:
+            with self.using(env):
+                for statement in tree.children:
+                    self.execute(statement)
+        except ControlFlow as signal:
+            raise self._stray_signal(signal) from None
+        finally:
+            self.loading.pop()
+            self._set_origin(caller)
+
+        module = Module(path.stem, path, env)
+        self.modules[path] = module
+        return module
 
     # -------------------------------------------------------------- assignments
 
@@ -219,12 +255,7 @@ class Program:
         target_node, name, expr = node.children
         target = self.evaluate(target_node)
         value = self.evaluate(expr)
-        if not isinstance(target, Instance):
-            raise Fault(
-                "AttributeError",
-                f"Cannot set attribute {str(name)!r} on {target.type_label()!r}",
-            )
-        target.set_attribute(str(name), value)
+        target.set_attribute(str(name), value)  # values that can't be set say so
 
     def exec_index_assign(self, node: Tree) -> None:
         target_node, index_node, expr = node.children
@@ -346,20 +377,25 @@ class Program:
             if params_node is None
             else [Parameter(str(p.children[0]), str(p.children[1])) for p in params_node.children]
         )
-        return Function(str(name), params, str(return_type), body, self.env, owner)
+        function = Function(str(name), params, str(return_type), body, self.env, owner)
+        function.origin = self.origin()
+        return function
 
     def exec_class_decl(self, node: Tree) -> None:
-        name, parent_name, *members = node.children
+        name, parent_node, *members = node.children
 
         parent = None
-        if parent_name is not None:
-            parent = self._lookup(parent_name)
+        if parent_node is not None:
+            first, *rest = parent_node.children
+            parent = self._lookup(first)
+            for part in rest:  # extends module.Class
+                parent = self._attribute(parent, str(part))
             if not isinstance(parent, PKClass):
-                raise self.error(
-                    parent_name, "ClassError", f"{str(parent_name)!r} is not a class"
-                )
+                dotted = ".".join(str(part) for part in parent_node.children)
+                raise self.error(parent_node, "ClassError", f"{dotted!r} is not a class")
 
         cls = PKClass(str(name), parent, self.env)
+        cls.origin = self.origin()
         for member in members:
             member_name = member.children[0]
             if str(member_name) in cls.fields or str(member_name) in cls.methods:
@@ -371,7 +407,7 @@ class Program:
             if member.data == "field_decl":
                 _, field_type, default = member.children
                 cls.fields[str(member_name)] = Field(
-                    str(member_name), str(field_type), default, self.env
+                    str(member_name), str(field_type), default, self.env, self.origin()
                 )
             else:
                 cls.methods[str(member_name)] = self.make_function(member, owner=cls)
@@ -385,6 +421,8 @@ class Program:
             return self.call_function(callee.function, args, receiver=callee.receiver)
         if isinstance(callee, Builtin):
             return callee.call(args)
+        if isinstance(callee, PyObject):
+            return callee.call(args, self)
         if isinstance(callee, PKClass):
             return self.instantiate(callee, args)
         raise Fault("TypeError", f"{callee.type_label()!r} is not callable")
@@ -423,6 +461,11 @@ class Program:
             if owner is not None and owner.parent is not None:
                 env.define("super", "super", SuperProxy(receiver, owner.parent))
 
+        # Run as the file the function was written in, so an error inside it is
+        # shown against that file's source, not the caller's.
+        caller = self.origin()
+        if function.origin is not None:
+            self._set_origin(function.origin)
         self.call_depth += 1
         try:
             with self.using(env):
@@ -435,6 +478,7 @@ class Program:
             raise self._stray_signal(signal) from None
         finally:
             self.call_depth -= 1
+            self._set_origin(caller)
 
         return self._checked_return(function, result)
 
@@ -465,8 +509,14 @@ class Program:
             if field.default is None:
                 instance.attributes[field.name] = Null()
                 continue
-            with self.using(Environment(field.env)):
-                default = self.evaluate(field.default)
+            caller = self.origin()
+            if field.origin is not None:
+                self._set_origin(field.origin)
+            try:
+                with self.using(Environment(field.env)):
+                    default = self.evaluate(field.default)
+            finally:
+                self._set_origin(caller)
             instance.set_attribute(field.name, default)
 
         init = cls.find_method("init")
@@ -485,6 +535,8 @@ class Program:
         left = self.evaluate(node.children[0])
         right = self.evaluate(node.children[1])
         result = left.binary(node.data, right)
+        if result is NotImplemented:
+            result = right.reflected_binary(node.data, left)  # e.g. 1 + <python float>
         if result is NotImplemented:
             raise Fault(
                 "TypeError",
@@ -542,9 +594,12 @@ class Program:
         return value
 
 
-def _decode_string(token: Token) -> str:
+def decode_string(token: Token) -> str:
     """Turn a string literal into its value, processing escapes like ``\\n``."""
     try:
         return ast.literal_eval(str(token))
     except (ValueError, SyntaxError):
         return str(token)[1:-1]
+
+
+_decode_string = decode_string

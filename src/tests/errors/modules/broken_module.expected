@@ -1,0 +1,6 @@
+[SyntaxError]: Expected a value, found ';'
+ | File: src/tests/_modules/broken.pk
+ | Line: 1, Column: 5
+  x = ;
+      ^
+ = hint: '=' needs a value on its right-hand side.

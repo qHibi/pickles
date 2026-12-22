@@ -1,0 +1,6 @@
+[SyntaxError]: Missing ',' between values
+ | File: errors/syntax/missing_comma.pk
+ | Line: 1, Column: 8
+  print(1 2);
+         ^
+ = hint: Separate arguments and list items with commas:  f(1, 2)

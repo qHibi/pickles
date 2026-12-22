@@ -1,0 +1,6 @@
+[SyntaxError]: Missing ';' after '5'
+ | File: errors/syntax/missing_at_eof.pk
+ | Line: 1, Column: 6
+  x = 5
+       ^
+ = hint: Every statement ends with ';'.

@@ -1,0 +1,2 @@
+sys = __import__("sys");
+print(sys._getframe);

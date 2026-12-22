@@ -1,0 +1,6 @@
+[SyntaxError]: '--' is not an operator
+ | File: errors/syntax/decrement.pk
+ | Line: 2, Column: 2
+  i--;
+   ^^
+ = hint: There is no decrement operator. Write `i = i - 1;`.

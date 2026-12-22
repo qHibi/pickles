@@ -1,0 +1,25 @@
+// `use` loads a file once and gives you a module holding its names.
+use "./_modules/mathx";
+use "./_modules/counter" as c;
+use "./_modules/counter" as same_counter;   // already loaded: does not run again
+use "./_modules/shapes";
+
+print(mathx.double(21), mathx.sum_of_squares(3, 4), mathx.PI_ISH);
+print(mathx, shapes);
+
+// state lives in the module, and every name for it sees the same module
+print(c.bump(), c.bump(), same_counter.count);
+print(c == same_counter);
+
+// classes can come from modules, and be extended across modules
+sq = shapes.Square(4);
+print(shapes.describe(sq));
+print(sq.name(), sq.area());
+
+// a module has a scope of its own: this does not clash with the module's own `count`
+count = 100;
+print(count, c.count);
+
+// the same module under another name is still one module
+use "./_modules/../_modules/mathx" as again;
+print(again == mathx);

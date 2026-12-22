@@ -1,0 +1,5 @@
+[ReferenceError]: Variable: 'secret' has not been initialized yet
+ | File: src/tests/_modules/peek.pk
+ | Line: 1, Column: 8
+  copy = secret;
+         ^^^^^^

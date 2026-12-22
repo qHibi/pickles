@@ -1,0 +1,2 @@
+use "../../_modules/fails";
+print(fails.checked_div(1, 0));

@@ -1,0 +1,35 @@
+// __import__ gives you a Python module; values cross the boundary both ways.
+math = __import__("math");
+print(math);
+print(math.gcd(12, 18), math.isqrt(50), math.factorial(5));
+
+// Python strings, tuples and lists become pickles values
+os_path = __import__("os.path");
+print(os_path.basename("/a/b/c.txt"), os_path.splitext("x.tar")[1]);
+print(len(os_path.split("/a/b")), os_path.split("/a/b")[0]);
+
+// pickles functions can be handed to Python as callbacks
+functools = __import__("functools");
+add(a: i32, b: i32): i32 { return a + b; }
+print(functools.reduce(add, [1, 2, 3, 4]));
+
+// opaque Python objects keep their methods and can be used in expressions
+fractions = __import__("fractions");
+half = fractions.Fraction(1, 2);
+third = fractions.Fraction(1, 3);
+print(half + third, half * 4, half == fractions.Fraction(2, 4));
+print(half.numerator, half.denominator);
+
+// a Python dict is a handle; use its methods
+collections = __import__("collections");
+counts = collections.Counter("hello");
+print(counts["l"], len(counts));
+
+// a pickles instance survives a round trip through Python
+class Box {
+	value: i32 = 0;
+	init(v: i32): void { self.value = v; }
+}
+b = Box(7);
+copy = __import__("copy");
+print(copy.copy(b).value);

@@ -1,0 +1,7 @@
+[SyntaxError]: Unknown keyword 'let'
+ | File: errors/syntax/let.pk
+ | Line: 1, Column: 1
+  let x = 5;
+  ^^^
+ = hint: Variables need no keyword. Write `name = value;`, or give the type with
+         `name: type = value;`.

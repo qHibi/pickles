@@ -1,0 +1,6 @@
+[SyntaxError]: Expected ':' between 'a' and 'i32'
+ | File: errors/syntax/param_no_colon.pk
+ | Line: 1, Column: 3
+  f(a i32): i32 { return a; }
+    ^^^^^
+ = hint: Parameters and variables are written `name: type`, e.g. `a: i32`.

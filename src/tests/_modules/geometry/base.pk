@@ -1,0 +1,9 @@
+class Shape {
+	name(): str {
+		return "shape";
+	}
+
+	area(): i32 {
+		return 0;
+	}
+}

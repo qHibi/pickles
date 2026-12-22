@@ -1,0 +1,8 @@
+[SyntaxError]: 'for' does not take parentheses
+ | File: errors/syntax/for_parens.pk
+ | Line: 1, Column: 5
+  for (i = 0; i < 3; i = i + 1) { }
+      ^
+ = hint: Write one of:
+           for i = 0; i < 10; i = i + 1 { ... }
+           for item in items { ... }

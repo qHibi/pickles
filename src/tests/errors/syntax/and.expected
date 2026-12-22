@@ -1,0 +1,7 @@
+[SyntaxError]: Unknown keyword 'and'
+ | File: errors/syntax/and.pk
+ | Line: 1, Column: 6
+  if a and b { }
+       ^^^
+ = hint: Pickles has no logical operators yet. To combine conditions, nest `if` statements:
+           if a { if b { ... } }

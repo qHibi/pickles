@@ -1,0 +1,6 @@
+[LexError]: Curly quote '“'
+ | File: errors/syntax/curly_quote.pk
+ | Line: 1, Column: 7
+  print(“hi”);
+        ^
+ = hint: This is a typographic quote, often pasted from a document. Replace it with a plain " .

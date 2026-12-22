@@ -1,0 +1,2 @@
+use "../../_modules/mathx";
+print(mathx.doble(2));

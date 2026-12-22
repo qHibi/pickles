@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from lark import Token, Tree
 
-from .errors import Fault
+from .errors import Fault, did_you_mean
 from .typecheck import accepts
 from .values import PKObject
 
@@ -45,6 +46,9 @@ class Function(PKObject):
         self.body = body
         self.closure = closure  # the scope the function was declared in
         self.owner = owner      # the class that declared it, for methods
+        # (source, path, directory) of the file it was written in, so errors
+        # inside it point at that file even when it is called from another one.
+        self.origin: tuple | None = None
 
     def display(self) -> str:
         if self.owner is not None:
@@ -111,6 +115,7 @@ class Field:
     type: str
     default: Token | Tree | None  # an expression, evaluated per instance
     env: Environment              # where the default is evaluated
+    origin: tuple | None = None   # the file the default was written in
 
 
 class PKClass(PKObject):
@@ -122,6 +127,7 @@ class PKClass(PKObject):
         self.env = env
         self.fields: dict[str, Field] = {}
         self.methods: dict[str, Function] = {}
+        self.origin: tuple | None = None
 
     def lineage(self) -> Iterator[PKClass]:
         """This class, then its parent, then its grandparent, ..."""
@@ -203,21 +209,51 @@ class SuperProxy(PKObject):
         method = self.parent.find_method(name)
         return BoundMethod(self.receiver, method) if method is not None else None
 
+# ---------------------------------------------------------------------- modules
+
+
 class Module(PKObject):
+    """What ``use "file";`` gives you: the names a file defined.
+
+    The module reads straight from the scope its file ran in, so a function in
+    the module that changes one of the module's variables is seen by everyone
+    holding the module. Names starting with ``_`` are private. Subclasses (the
+    Python bridge) only have to say which names exist and how to look one up.
     """
-        Module imported from a file
-    """
+
     type = "module"
-    def __init__(
-        self, path, members={}
-    ):
-        self.name = path.split("/")[-1].removesuffix(".pk")
+
+    def __init__(self, name: str, path: Path | None = None, env: Environment | None = None):
+        self.name = name
         self.path = path
-        self.members = members
-    def get_attribute(self, name):
-        if name not in self.members:
+        self.env = env
+
+    def display(self) -> str:
+        return f"<module {self.name}>"
+
+    def public_names(self) -> list[str]:
+        assert self.env is not None
+        return [name for name in self.env.variables if not name.startswith("_")]
+
+    def lookup(self, name: str) -> PKObject | None:
+        assert self.env is not None
+        variable = self.env.variables.get(name)
+        return None if variable is None else variable.value
+
+    def get_attribute(self, name: str) -> PKObject:
+        if name.startswith("_"):
             raise Fault(
                 "ModuleError",
-                f"{name!r} is not a member of module {self.name}"
+                f"{name!r} is private to module {self.name!r}",
+                "Names that start with '_' are not shared with the code that uses a module.",
             )
-        return self.members[name]
+        value = self.lookup(name)
+        if value is None:
+            names = self.public_names()
+            raise Fault(
+                "ModuleError",
+                f"Module {self.name!r} has no member {name!r}",
+                did_you_mean(name, names, "`")
+                or (f"It defines: {', '.join(sorted(names)[:8])}" if names else "It defines nothing."),
+            )
+        return value

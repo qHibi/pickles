@@ -1,0 +1,6 @@
+[LexError]: Unterminated string
+ | File: errors/syntax/string_unterminated.pk
+ | Line: 1, Column: 7
+  print("hi);
+        ^^^^^
+ = hint: A string must end with a closing " on the same line. Add the missing quote, or use \n for a line break inside the string.

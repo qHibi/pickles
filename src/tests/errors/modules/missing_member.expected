@@ -1,0 +1,6 @@
+[ModuleError]: Module 'mathx' has no member 'doble'
+ | File: errors/modules/missing_member.pk
+ | Line: 2, Column: 7
+  print(mathx.doble(2));
+        ^^^^^^^^^^^^^^
+ = hint: Did you mean `double`?

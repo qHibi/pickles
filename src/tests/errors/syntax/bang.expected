@@ -1,0 +1,6 @@
+[LexError]: Unknown symbol '!'
+ | File: errors/syntax/bang.pk
+ | Line: 1, Column: 4
+  if !x { }
+     ^
+ = hint: '!' only exists as part of '!='. There is no logical not yet; compare with `==` or `!=` instead.

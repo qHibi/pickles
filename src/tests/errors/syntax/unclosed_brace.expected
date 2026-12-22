@@ -1,0 +1,6 @@
+[SyntaxError]: Unclosed '{'
+ | File: errors/syntax/unclosed_brace.pk
+ | Line: 1, Column: 9
+  if true {
+          ^
+ = hint: The file ends before this '{' is closed. Add a matching '}'.

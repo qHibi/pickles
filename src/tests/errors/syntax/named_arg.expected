@@ -1,0 +1,6 @@
+[SyntaxError]: Named arguments are not supported
+ | File: errors/syntax/named_arg.pk
+ | Line: 1, Column: 11
+  print(sep = 1);
+            ^
+ = hint: Pass arguments by position:  f(1, 2)

@@ -1,0 +1,6 @@
+[PythonError]: ValueError: expected a nonnegative input, got -1.0
+ | File: errors/interop/python_exception.pk
+ | Line: 2, Column: 7
+  print(math.sqrt(-1));
+        ^^^^^^^^^^^^^
+ = hint: This was raised by Python while running sqrt().

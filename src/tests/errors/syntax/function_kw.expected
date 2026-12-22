@@ -1,0 +1,7 @@
+[SyntaxError]: Unknown keyword 'function'
+ | File: errors/syntax/function_kw.pk
+ | Line: 1, Column: 1
+  function add(a: i32): i32 { return a; }
+  ^^^^^^^^
+ = hint: Functions are declared by name, with typed parameters and a return type:
+           add(a: i32, b: i32): i32 { return a + b; }

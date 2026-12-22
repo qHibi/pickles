@@ -1,0 +1,7 @@
+[SyntaxError]: Expected '{' before 'x'
+ | File: errors/syntax/class_no_brace.pk
+ | Line: 2, Column: 3
+    x: i32 = 0;
+    ^
+ = hint: The body of `if`, `else`, `while`, `for`, functions and classes goes inside braces:
+           while cond { ... }

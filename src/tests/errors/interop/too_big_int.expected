@@ -1,0 +1,6 @@
+[ConversionError]: The Python integer 15511210043330985984000000 does not fit in 64 bits
+ | File: errors/interop/too_big_int.pk
+ | Line: 2, Column: 7
+  print(math.factorial(25));
+        ^^^^^^^^^^^^^^^^^^
+ = hint: pickles integers are at most 64 bits wide (i64 or u64).

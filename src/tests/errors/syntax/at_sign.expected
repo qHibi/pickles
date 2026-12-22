@@ -1,0 +1,6 @@
+[LexError]: Unexpected character '@'
+ | File: errors/syntax/at_sign.pk
+ | Line: 1, Column: 7
+  x = 5 @ 3;
+        ^
+ = hint: This character is not part of the language.

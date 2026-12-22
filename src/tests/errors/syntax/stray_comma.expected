@@ -1,0 +1,6 @@
+[SyntaxError]: Unexpected ','
+ | File: errors/syntax/stray_comma.pk
+ | Line: 1, Column: 1
+  , x = 1;
+  ^
+ = hint: A statement starts with a name or a keyword such as `if`, `while`, `for`, `class` or `return`.

@@ -1,0 +1,5 @@
+[ZeroDivisionError]: Division by zero
+ | File: src/tests/_modules/fails.pk
+ | Line: 2, Column: 9
+  	return a / b;
+  	       ^^^^^

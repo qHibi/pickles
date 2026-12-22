@@ -1,0 +1,6 @@
+[LexError]: Strings use double quotes
+ | File: errors/syntax/single_quotes.pk
+ | Line: 1, Column: 7
+  print('hi');
+        ^^^^
+ = hint: Write "..." instead of '...'.

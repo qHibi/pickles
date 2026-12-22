@@ -1,0 +1,5 @@
+[ReferenceError]: Variable: 'PI_ISH' has not been initialized yet
+ | File: errors/modules/scope_isolation.pk
+ | Line: 2, Column: 7
+  print(PI_ISH);
+        ^^^^^^

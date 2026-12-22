@@ -1,0 +1,6 @@
+[SyntaxError]: Mismatched '}'
+ | File: errors/syntax/mismatched.pk
+ | Line: 1, Column: 11
+  print(1, 2};
+            ^
+ = hint: The '(' on line 1 is still open, so it needs a ')' here, not '}'.

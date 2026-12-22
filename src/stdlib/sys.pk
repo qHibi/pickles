@@ -1,9 +1,13 @@
-__python_sys = __import__(
-	"sys"
-);
+// Python's `sys`, for pickles programs.
+//
+// `__import__` hands back the real Python module; whatever it returns is
+// converted for pickles automatically (argv is already a pickles list of str).
+// Names that start with `_` are private to this file.
 
-exit(exit_code: u8): void{
-	__python_sys.exit(exit_code);
+__python_sys = __import__("sys");
+
+argv = __python_sys.argv;
+
+exit(code: i32): void {
+	__python_sys.exit(code);
 }
-
-argv = List(__python_sys.argv);

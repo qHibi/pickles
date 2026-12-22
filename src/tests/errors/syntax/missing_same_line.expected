@@ -1,0 +1,6 @@
+[SyntaxError]: Missing ';' after '5'
+ | File: errors/syntax/missing_same_line.pk
+ | Line: 1, Column: 6
+  x = 5 y = 6;
+       ^
+ = hint: Every statement ends with ';'.

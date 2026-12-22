@@ -1,0 +1,6 @@
+[ModuleError]: Module 'math' has no member 'sqroot'
+ | File: errors/interop/missing_python_member.pk
+ | Line: 2, Column: 7
+  print(math.sqroot(4));
+        ^^^^^^^^^^^^^^
+ = hint: Did you mean `sqrt`?

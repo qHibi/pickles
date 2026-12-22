@@ -1,0 +1,6 @@
+[SyntaxError]: Unknown keyword 'retrun'
+ | File: errors/syntax/typo_return.pk
+ | Line: 1, Column: 12
+  f(): i32 { retrun 5; }
+             ^^^^^^
+ = hint: Did you mean `return`?

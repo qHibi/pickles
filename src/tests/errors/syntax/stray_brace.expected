@@ -1,0 +1,6 @@
+[SyntaxError]: Unmatched '}'
+ | File: errors/syntax/stray_brace.pk
+ | Line: 2, Column: 1
+  }
+  ^
+ = hint: There is no '{' open here. Remove this '}', or add the '{' it belongs to.

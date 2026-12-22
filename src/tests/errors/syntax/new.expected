@@ -1,0 +1,6 @@
+[SyntaxError]: Unknown keyword 'new'
+ | File: errors/syntax/new.pk
+ | Line: 1, Column: 5
+  p = new Point(1, 2);
+      ^^^
+ = hint: Make an object by calling its class: `Dog("Rex")`. There is no `new`.

@@ -1,0 +1,6 @@
+[SyntaxError]: Unexpected '&'
+ | File: errors/syntax/and_and.pk
+ | Line: 1, Column: 6
+  if a && b { }
+       ^
+ = hint: '&' is only used in parameter types (`x: &i32`). There is no '&&' operator yet; nest `if` statements to combine conditions.

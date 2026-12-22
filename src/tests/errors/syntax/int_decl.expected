@@ -1,0 +1,7 @@
+[SyntaxError]: Unknown keyword 'int'
+ | File: errors/syntax/int_decl.pk
+ | Line: 1, Column: 1
+  int x = 5;
+  ^^^
+ = hint: A type goes after the name, behind a colon:  count: i32 = 5;
+         The integer types are i8, i16, i32, i64 and u8, u16, u32, u64.

@@ -1,0 +1,14 @@
+// A small module: constants, functions, and a private helper.
+PI_ISH = 3;
+
+_square(x: i32): i32 {
+	return x * x;
+}
+
+double(x: i32): i32 {
+	return x * 2;
+}
+
+sum_of_squares(a: i32, b: i32): i32 {
+	return _square(a) + _square(b);
+}

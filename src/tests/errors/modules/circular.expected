@@ -1,0 +1,6 @@
+[ImportError]: Circular import: cycle_a.pk -> cycle_b.pk -> cycle_a.pk
+ | File: src/tests/_modules/cycle_b.pk
+ | Line: 1, Column: 1
+  use "./cycle_a";
+  ^^^^^^^^^^^^^^^^
+ = hint: Two modules cannot use each other. Move what they share into a third module that both of them use.

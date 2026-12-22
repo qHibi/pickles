@@ -1,0 +1,6 @@
+[ModuleError]: '_getframe' is private to module 'sys'
+ | File: errors/interop/private_member.pk
+ | Line: 2, Column: 7
+  print(sys._getframe);
+        ^^^^^^^^^^^^^
+ = hint: Names that start with '_' are not shared with the code that uses a module.

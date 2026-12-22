@@ -1,4 +1,6 @@
+// The standard modules live in src/stdlib and are loaded by bare name.
 use "sys";
 
-print(sys.argv[0]);
-sys.exit(-1);
+print(sys);
+print(len(sys.argv) > 0);
+print(sys.exit);

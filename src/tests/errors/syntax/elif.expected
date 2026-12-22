@@ -1,0 +1,7 @@
+[SyntaxError]: Unknown keyword 'elif'
+ | File: errors/syntax/elif.pk
+ | Line: 2, Column: 1
+  elif y { }
+  ^^^^
+ = hint: Chain conditions with `else if`:
+           if a { ... } else if b { ... } else { ... }

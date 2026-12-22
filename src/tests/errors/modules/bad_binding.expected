@@ -1,0 +1,6 @@
+[SyntaxError]: Unexpected '5'
+ | File: errors/modules/bad_binding.pk
+ | Line: 1, Column: 31
+  use "../../_modules/mathx" as 5x;
+                                ^
+ = hint: Expected a name here.

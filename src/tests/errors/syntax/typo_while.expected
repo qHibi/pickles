@@ -1,0 +1,6 @@
+[SyntaxError]: Unknown keyword 'whlie'
+ | File: errors/syntax/typo_while.pk
+ | Line: 1, Column: 1
+  whlie x < 3 { }
+  ^^^^^
+ = hint: Did you mean `while`?

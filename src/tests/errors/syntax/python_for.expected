@@ -1,0 +1,6 @@
+[SyntaxError]: Blocks use braces, not ':'
+ | File: errors/syntax/python_for.pk
+ | Line: 1, Column: 18
+  for x in range(3):
+                   ^
+ = hint: Write the body inside braces:  while cond { ... }

@@ -1,0 +1,9 @@
+// Prints when it loads, so a test can see it only runs once.
+print("counter module loaded");
+
+count = 0;
+
+bump(): i32 {
+	count = count + 1;
+	return count;
+}

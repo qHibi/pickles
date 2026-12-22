@@ -1,1 +1,3 @@
-b
+<module sys>
+true
+<function exit>
