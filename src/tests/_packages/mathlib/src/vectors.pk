@@ -1,0 +1,10 @@
+// `use "mathlib/vectors";`
+use "./lib" as lib;
+
+class Vec {
+	x: i32 = 0;
+	y: i32 = 0;
+	init(x: i32, y: i32): void { self.x = x; self.y = y; }
+	add(other: Vec): Vec { return Vec(self.x + other.x, self.y + other.y); }
+	length_squared(): i32 { return lib.square(self.x) + lib.square(self.y); }
+}

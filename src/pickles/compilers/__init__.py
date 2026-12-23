@@ -20,9 +20,11 @@ def compile_source(source: str, target: str, path: str | None = None) -> str:
     return get_compiler(target).compile_source(source, path)
 
 
-def compile_bundle(source: str, target: str, path: str | None = None, directory=None) -> Output:
+def compile_bundle(
+    source: str, target: str, path: str | None = None, directory=None, program_name: str | None = None
+) -> Output:
     """Like ``compile_source``, but also returns the modules the program uses."""
-    return get_compiler(target).compile_bundle(source, path, directory)
+    return get_compiler(target).compile_bundle(source, path, directory, program_name)
 
 
 __all__ = [

@@ -1,0 +1,662 @@
+// Package pk is the runtime for programs compiled by the pickles Go target.
+//
+// Every pickles value is an `any`: nil (void), bool, int32 (all numbers are
+// i32), string, *List, *Range, *Class, *Instance, *Module or a Fn. Arithmetic
+// wraps at 32 bits and `/` and `%` round toward zero, as in the interpreter.
+// A runtime error panics with *Error; Run prints it and exits with status 1.
+package pk
+
+import (
+	"bufio"
+	"fmt"
+	"iter"
+	"os"
+	"reflect"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// Fn is how every pickles function (and method, with `self` first) is called.
+type Fn = func(args ...any) any
+
+// Error is a pickles runtime error, e.g. {"TypeError", "..."}.
+type Error struct{ Kind, Message string }
+
+func (e *Error) Error() string { return e.Kind + ": " + e.Message }
+
+// Throw raises a pickles error.
+func Throw(kind, format string, a ...any) {
+	panic(&Error{kind, fmt.Sprintf(format, a...)})
+}
+
+var out = bufio.NewWriterSize(os.Stdout, 1<<16)
+
+// Run executes the program, flushing output and reporting an uncaught error.
+func Run(program func()) {
+	defer func() {
+		out.Flush()
+		if r := recover(); r != nil {
+			if e, ok := r.(*Error); ok {
+				fmt.Fprintln(os.Stderr, e.Error())
+				os.Exit(1)
+			}
+			panic(r)
+		}
+	}()
+	program()
+}
+
+// Exit flushes output and ends the program with the given status.
+func Exit(code any) any {
+	out.Flush()
+	n, ok := code.(int32)
+	if !ok {
+		Throw("TypeError", "exit() takes a number, got '%s'", typeName(code))
+	}
+	os.Exit(int(n))
+	return nil
+}
+
+// Argv is the command line as a pickles list: the program, then its arguments.
+func Argv() any {
+	list := &List{}
+	for _, arg := range os.Args {
+		list.Items = append(list.Items, arg)
+	}
+	return list
+}
+
+// ------------------------------------------------------------------ values
+
+type List struct{ Items []any }
+
+type Range struct{ Start, Stop, Step int64 }
+
+type Field struct {
+	Name    string
+	Default func() any // nil: the field starts as void
+}
+
+type Class struct {
+	Name    string
+	Parent  *Class
+	Fields  []Field
+	Methods map[string]Fn
+}
+
+type Instance struct {
+	Class *Class
+	Attrs map[string]any
+}
+
+type Module struct {
+	Name    string
+	Getters map[string]func() any
+}
+
+func NewList(items ...any) any { return &List{Items: items} }
+
+func NewModule(name string, getters map[string]func() any) *Module {
+	return &Module{name, getters}
+}
+
+// NewClass starts a class; methods are added with Def.
+func NewClass(name string, parent any, fields []Field) *Class {
+	class := &Class{Name: name, Fields: fields, Methods: map[string]Fn{}}
+	if parent != nil {
+		p, ok := parent.(*Class)
+		if !ok {
+			Throw("ClassError", "'%s' is not a class", Display(parent))
+		}
+		class.Parent = p
+	}
+	return class
+}
+
+func (c *Class) Def(name string, fn Fn) { c.Methods[name] = fn }
+
+func (c *Class) find(name string) Fn {
+	for k := c; k != nil; k = k.Parent {
+		if m, ok := k.Methods[name]; ok {
+			return m
+		}
+	}
+	return nil
+}
+
+func typeName(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return "void"
+	case bool:
+		return "bool"
+	case int32:
+		return "i32"
+	case string:
+		return "str"
+	case *List:
+		return "list"
+	case *Range:
+		return "range"
+	case *Class:
+		return "class"
+	case *Instance:
+		return x.Class.Name
+	case *Module:
+		return "module"
+	}
+	if reflect.TypeOf(v).Kind() == reflect.Func {
+		return "function"
+	}
+	return fmt.Sprintf("%T", v)
+}
+
+// ----------------------------------------------------------------- numbers
+
+func numbers(op string, a, b any) (int32, int32) {
+	x, ok1 := a.(int32)
+	y, ok2 := b.(int32)
+	if !ok1 || !ok2 {
+		Throw("TypeError", "Unsupported operand types for %s: '%s' and '%s'", op, typeName(a), typeName(b))
+	}
+	return x, y
+}
+
+func Add(a, b any) any {
+	switch x := a.(type) {
+	case int32:
+		if y, ok := b.(int32); ok {
+			return x + y
+		}
+	case string:
+		if y, ok := b.(string); ok {
+			return x + y
+		}
+	}
+	Throw("TypeError", "Unsupported operand types for +: '%s' and '%s'", typeName(a), typeName(b))
+	return nil
+}
+
+func Sub(a, b any) any { x, y := numbers("-", a, b); return x - y }
+func Mul(a, b any) any { x, y := numbers("*", a, b); return x * y }
+
+func Div(a, b any) any {
+	x, y := numbers("/", a, b)
+	if y == 0 {
+		Throw("ZeroDivisionError", "Division by zero")
+	}
+	return x / y // Go truncates toward zero and wraps MinInt32 / -1, like pickles
+}
+
+func Mod(a, b any) any {
+	x, y := numbers("%", a, b)
+	if y == 0 {
+		Throw("ZeroDivisionError", "Division by zero")
+	}
+	return x % y
+}
+
+func Neg(a any) any {
+	x, ok := a.(int32)
+	if !ok {
+		Throw("TypeError", "Cannot negate '%s'", typeName(a))
+	}
+	return -x
+}
+
+func compare(op string, a, b any) int {
+	switch x := a.(type) {
+	case int32:
+		if y, ok := b.(int32); ok {
+			switch {
+			case x < y:
+				return -1
+			case x > y:
+				return 1
+			}
+			return 0
+		}
+	case string:
+		if y, ok := b.(string); ok {
+			return strings.Compare(x, y)
+		}
+	}
+	Throw("TypeError", "Cannot compare '%s' and '%s' with %s", typeName(a), typeName(b), op)
+	return 0
+}
+
+func Lt(a, b any) bool { return compare("<", a, b) < 0 }
+func Le(a, b any) bool { return compare("<=", a, b) <= 0 }
+func Gt(a, b any) bool { return compare(">", a, b) > 0 }
+func Ge(a, b any) bool { return compare(">=", a, b) >= 0 }
+
+// Eq is ==: lists compare by content, everything else by value or identity.
+func Eq(a, b any) bool {
+	switch x := a.(type) {
+	case nil:
+		return b == nil
+	case bool:
+		y, ok := b.(bool)
+		return ok && x == y
+	case int32:
+		y, ok := b.(int32)
+		return ok && x == y
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case *List:
+		y, ok := b.(*List)
+		if !ok || len(x.Items) != len(y.Items) {
+			return false
+		}
+		for i := range x.Items {
+			if !Eq(x.Items[i], y.Items[i]) {
+				return false
+			}
+		}
+		return true
+	case *Range:
+		y, ok := b.(*Range)
+		return ok && *x == *y
+	}
+	if reflect.TypeOf(a) != reflect.TypeOf(b) {
+		return false
+	}
+	if reflect.TypeOf(a).Kind() == reflect.Func { // functions: same code and closure
+		return reflect.ValueOf(a).Pointer() == reflect.ValueOf(b).Pointer()
+	}
+	return a == b
+}
+
+func Truthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case int32:
+		return x != 0
+	case string:
+		return x != ""
+	case *List:
+		return len(x.Items) > 0
+	case *Range:
+		return x.length() > 0
+	}
+	return true
+}
+
+// ----------------------------------------------------------------- display
+
+func Display(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return "undefined"
+	case bool:
+		return strconv.FormatBool(x)
+	case int32:
+		return strconv.Itoa(int(x))
+	case string:
+		return x
+	case *List:
+		parts := make([]string, len(x.Items))
+		for i, item := range x.Items {
+			parts[i] = inspect(item)
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	case *Range:
+		if x.Step == 1 {
+			return fmt.Sprintf("range(%d, %d)", x.Start, x.Stop)
+		}
+		return fmt.Sprintf("range(%d, %d, %d)", x.Start, x.Stop, x.Step)
+	case *Class:
+		return "<class " + x.Name + ">"
+	case *Instance:
+		return "<" + x.Class.Name + " instance>"
+	case *Module:
+		return "<module " + x.Name + ">"
+	}
+	return "<function>"
+}
+
+func inspect(v any) string {
+	s, ok := v.(string)
+	if !ok {
+		return Display(v)
+	}
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\b':
+			b.WriteString(`\b`)
+		case '\f':
+			b.WriteString(`\f`)
+		default:
+			if r < 0x20 {
+				fmt.Fprintf(&b, `\u%04x`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+// ---------------------------------------------------------------- builtins
+
+func Arity(name string, args []any, want int) {
+	if len(args) != want {
+		Throw("ArgumentError", "'%s' expects %d argument(s), got %d", name, want, len(args))
+	}
+}
+
+func Print(args ...any) any {
+	for i, arg := range args {
+		if i > 0 {
+			out.WriteByte(' ')
+		}
+		out.WriteString(Display(arg))
+	}
+	out.WriteByte('\n')
+	return nil
+}
+
+func Str(args ...any) any { Arity("str", args, 1); return Display(args[0]) }
+
+func Len(args ...any) any {
+	Arity("len", args, 1)
+	switch x := args[0].(type) {
+	case string:
+		return int32(utf8.RuneCountInString(x))
+	case *List:
+		return int32(len(x.Items))
+	case *Range:
+		return int32(x.length())
+	}
+	Throw("TypeError", "'%s' has no length", typeName(args[0]))
+	return nil
+}
+
+func Push(args ...any) any {
+	Arity("push", args, 2)
+	list := asList("push", args[0])
+	list.Items = append(list.Items, args[1])
+	return nil
+}
+
+func Pop(args ...any) any {
+	Arity("pop", args, 1)
+	list := asList("pop", args[0])
+	if len(list.Items) == 0 {
+		Throw("IndexError", "pop() from an empty list")
+	}
+	last := list.Items[len(list.Items)-1]
+	list.Items = list.Items[:len(list.Items)-1]
+	return last
+}
+
+func asList(fn string, v any) *List {
+	list, ok := v.(*List)
+	if !ok {
+		Throw("TypeError", "%s() takes a list, got '%s'", fn, typeName(v))
+	}
+	return list
+}
+
+func Range_(args ...any) any { return makeRange(args) }
+
+func makeRange(args []any) any {
+	if len(args) < 1 || len(args) > 3 {
+		Throw("ArgumentError", "range() takes 1 to 3 arguments, got %d", len(args))
+	}
+	n := make([]int64, len(args))
+	for i, arg := range args {
+		x, ok := arg.(int32)
+		if !ok {
+			Throw("TypeError", "range() takes numbers, got '%s'", typeName(arg))
+		}
+		n[i] = int64(x)
+	}
+	r := &Range{0, n[0], 1}
+	if len(n) >= 2 {
+		r.Start, r.Stop = n[0], n[1]
+	}
+	if len(n) == 3 {
+		r.Step = n[2]
+	}
+	if r.Step == 0 {
+		Throw("ValueError", "range() step must not be zero")
+	}
+	return r
+}
+
+func (r *Range) length() int64 {
+	var n int64
+	if r.Step > 0 {
+		n = (r.Stop - r.Start + r.Step - 1) / r.Step
+	} else {
+		n = (r.Start - r.Stop - r.Step - 1) / -r.Step
+	}
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+// ------------------------------------------------------- indexing, iteration
+
+func position(i any, length int) int {
+	x, ok := i.(int32)
+	if !ok {
+		Throw("TypeError", "Indices must be numbers, got '%s'", typeName(i))
+	}
+	j := int(x)
+	if j < 0 {
+		j += length
+	}
+	if j < 0 || j >= length {
+		Throw("IndexError", "Index %d is out of range for length %d", x, length)
+	}
+	return j
+}
+
+func Index(v, i any) any {
+	switch x := v.(type) {
+	case *List:
+		return x.Items[position(i, len(x.Items))]
+	case string:
+		runes := []rune(x)
+		return string(runes[position(i, len(runes))])
+	}
+	Throw("TypeError", "'%s' does not support indexing", typeName(v))
+	return nil
+}
+
+func SetIndex(v, i, value any) {
+	list, ok := v.(*List)
+	if !ok {
+		Throw("TypeError", "'%s' does not support item assignment", typeName(v))
+	}
+	list.Items[position(i, len(list.Items))] = value
+}
+
+// Iter is `for x in v`. It reads a list as it goes, so items pushed while looping are seen.
+func Iter(v any) iter.Seq2[int, any] {
+	switch x := v.(type) {
+	case *List:
+		return func(yield func(int, any) bool) {
+			for i := 0; i < len(x.Items); i++ {
+				if !yield(i, x.Items[i]) {
+					return
+				}
+			}
+		}
+	case string:
+		return func(yield func(int, any) bool) {
+			i := 0
+			for _, r := range x {
+				if !yield(i, string(r)) {
+					return
+				}
+				i++
+			}
+		}
+	case *Range:
+		return func(yield func(int, any) bool) {
+			for i, n := int64(0), x.length(); i < n; i++ {
+				if !yield(int(i), int32(x.Start+i*x.Step)) {
+					return
+				}
+			}
+		}
+	case *Instance:
+		it := any(x)
+		if x.Class.find("iter") != nil {
+			it = Method(x, "iter")
+			if _, ok := it.(*Instance); !ok {
+				return Iter(it)
+			}
+		}
+		iterator, ok := it.(*Instance)
+		if !ok || iterator.Class.find("has_next") == nil || iterator.Class.find("next") == nil {
+			Throw("IterationError", "'%s' is not iterable: it needs iter(), or has_next() and next()", typeName(v))
+		}
+		return func(yield func(int, any) bool) {
+			for i := 0; Truthy(Method(iterator, "has_next")); i++ {
+				if !yield(i, Method(iterator, "next")) {
+					return
+				}
+			}
+		}
+	}
+	Throw("IterationError", "'%s' is not iterable", typeName(v))
+	return nil
+}
+
+// ----------------------------------------------- calls, attributes, classes
+
+// Call calls a function value, or constructs an instance when given a class.
+func Call(f any, args ...any) any {
+	switch x := f.(type) {
+	case Fn:
+		return x(args...)
+	case *Class:
+		return construct(x, args)
+	}
+	Throw("TypeError", "'%s' is not callable", typeName(f))
+	return nil
+}
+
+func construct(class *Class, args []any) any {
+	obj := &Instance{class, map[string]any{}}
+	var chain []*Class
+	for k := class; k != nil; k = k.Parent {
+		chain = append([]*Class{k}, chain...)
+	}
+	for _, k := range chain { // inherited fields first
+		for _, field := range k.Fields {
+			if field.Default != nil {
+				obj.Attrs[field.Name] = field.Default()
+			}
+		}
+	}
+	if init := class.find("init"); init != nil {
+		init(append([]any{obj}, args...)...)
+	} else if len(args) > 0 {
+		Throw("ArgumentError", "'%s' has no init method, but got %d argument(s)", class.Name, len(args))
+	}
+	return obj
+}
+
+func GetAttr(obj any, name string) any {
+	switch x := obj.(type) {
+	case *Instance:
+		if v, ok := x.Attrs[name]; ok {
+			return v
+		}
+		if m := x.Class.find(name); m != nil {
+			return Fn(func(args ...any) any { return m(append([]any{x}, args...)...) })
+		}
+		if x.hasField(name) {
+			return nil
+		}
+		Throw("AttributeError", "'%s' object has no attribute '%s'", x.Class.Name, name)
+	case *Module:
+		return x.get(name)
+	}
+	Throw("AttributeError", "'%s' has no attribute '%s'", typeName(obj), name)
+	return nil
+}
+
+func (x *Instance) hasField(name string) bool {
+	for k := x.Class; k != nil; k = k.Parent {
+		for _, f := range k.Fields {
+			if f.Name == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (m *Module) get(name string) any {
+	if strings.HasPrefix(name, "_") {
+		Throw("ModuleError", "'%s' is private to module '%s'", name, m.Name)
+	}
+	get, ok := m.Getters[name]
+	if !ok {
+		Throw("ModuleError", "Module '%s' has no member '%s'", m.Name, name)
+	}
+	return get()
+}
+
+func SetAttr(obj any, name string, value any) {
+	if x, ok := obj.(*Instance); ok {
+		x.Attrs[name] = value
+		return
+	}
+	Throw("AttributeError", "Cannot set attribute '%s' on '%s'", name, typeName(obj))
+}
+
+// Method is `obj.name(args)`: a method of the instance's class, or a function stored in a field.
+func Method(obj any, name string, args ...any) any {
+	if x, ok := obj.(*Instance); ok {
+		if m := x.Class.find(name); m != nil {
+			return m(append([]any{x}, args...)...)
+		}
+	}
+	return Call(GetAttr(obj, name), args...)
+}
+
+// CallSuper is `super.name(args)` inside a method whose class extends `parent`.
+func CallSuper(parent any, name string, self any, args ...any) any {
+	class, ok := parent.(*Class)
+	if !ok {
+		Throw("ClassError", "'%s' is not a class", Display(parent))
+	}
+	m := class.find(name)
+	if m == nil {
+		Throw("AttributeError", "'%s' has no method '%s'", class.Name, name)
+	}
+	return m(append([]any{self}, args...)...)
+}
+
+// MethodArity is Arity for methods: `self` comes first and does not count.
+func MethodArity(name string, args []any, want int) {
+	if len(args)-1 != want {
+		Throw("ArgumentError", "'%s' expects %d argument(s), got %d", name, want, len(args)-1)
+	}
+}

@@ -1,0 +1,9 @@
+// A project: `mathlib` is a dependency named in pickles.toml.
+use "mathlib";
+use "mathlib/vectors" as vectors;
+use "./_util";
+
+print(mathlib.square(7), mathlib.cube(3));
+v = vectors.Vec(1, 2).add(vectors.Vec(3, 4));
+print(v.x, v.y, v.length_squared());
+print(_util.greet("project"));

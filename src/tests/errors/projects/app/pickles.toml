@@ -1,0 +1,5 @@
+[project]
+name = "errors"
+
+[dependencies]
+mathlib = { path = "../../../_packages/mathlib" }

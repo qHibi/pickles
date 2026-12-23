@@ -1,0 +1,6 @@
+[ImportError]: The dependency 'mathlib' has no module 'mathlib/_hidden'
+ | File: errors/projects/app/src/private_module.pk
+ | Line: 1, Column: 1
+  use "mathlib/_hidden";
+  ^^^^^^^^^^^^^^^^^^^^^^
+ = hint: Modules in mathlib: mathlib, mathlib/vectors.

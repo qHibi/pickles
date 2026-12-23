@@ -96,12 +96,18 @@ def test_cases(filters: list[str] | None = None) -> list[Path]:
     )
 
 
+def _write_bundle(bundle, root: Path, main_name: str) -> None:
+    for name, text in {main_name: bundle.main, **bundle.files}.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+
+
 def lua_runner():
-    """Something that runs a compiled program and returns what it printed.
+    """Something that runs a compiled Lua program and returns what it printed, or None.
 
     Uses the ``lupa`` package if it is installed, otherwise a ``lua`` program on
-    the PATH; None if there is neither. The program is an ``Output``: its files
-    are written to a temporary folder so ``require`` finds the modules.
+    the PATH. The program is an ``Output``: its files are written to a temporary
+    folder so ``require`` finds the modules.
     """
     import shutil
     import subprocess
@@ -118,9 +124,7 @@ def lua_runner():
     def run(bundle) -> str:
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name, text in {"main.lua": bundle.main, **bundle.files}.items():
-                (root / name).parent.mkdir(parents=True, exist_ok=True)
-                (root / name).write_text(text, encoding="utf-8")
+            _write_bundle(bundle, root, "main.lua")
             if LuaRuntime is not None:
                 printed: list[str] = []
                 lua = LuaRuntime()
@@ -136,17 +140,46 @@ def lua_runner():
     return run
 
 
-def run_lua_tests(cases: list[Path]) -> tuple[int, int]:
-    """Compile every program that runs without error and check Lua prints the same.
+def go_runner():
+    """Runs a compiled Go program with ``go run``, or None when there is no Go."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    go = shutil.which("go")
+    if go is None:
+        return None
+
+    def run(bundle) -> str:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            _write_bundle(bundle, root, "main.go")
+            done = subprocess.run(
+                [go, "run", "."], cwd=root, capture_output=True, text=True, timeout=300,
+                env={**os.environ, "GOFLAGS": "-mod=mod", "GOTOOLCHAIN": "local"},
+            )
+            if done.returncode != 0:
+                raise RuntimeError(done.stderr.strip())
+            return done.stdout
+
+    return run
+
+
+# compiled targets the test runner can run, and how: name -> function giving a runner (or None)
+RUNNERS = {"lua": lua_runner, "go": go_runner}
+
+
+def run_compiled_tests(cases: list[Path], target: str) -> tuple[int, int]:
+    """Compile every program that runs without error and check ``target`` prints the same.
 
     Returns ``(how many ran, how many failed)``. Programs that use things the
-    Lua target does not support (Python interop) are skipped.
+    target does not support (Python interop) are skipped.
     """
     from ..compilers import CompileError, compile_bundle
 
-    run = lua_runner()
+    run = RUNNERS[target]()
     if run is None:
-        print("\n[skip] lua tests: install `lupa` or put a `lua` program on the PATH")
+        print(f"\n[skip] {target} tests: nothing here can run {target} programs")
         return 0, 0
 
     ok   = "\x1b[1m[\x1b[92mok\x1b[39m]"
@@ -158,29 +191,92 @@ def run_lua_tests(cases: list[Path]) -> tuple[int, int]:
         if "errors" in name.parts:
             continue
         try:
-            bundle = compile_bundle(case.read_text(), "lua", str(name), directory=case.parent)
+            bundle = compile_bundle(case.read_text(), target, str(name), directory=case.parent)
         except CompileError:
-            print(f"[skip]  lua  {name}")
+            print(f"[skip]  {target:<4} {name}")
             continue
         total += 1
         expected = case.with_suffix(".expected").read_text()
         try:
             actual = run(bundle)
-        except Exception as error:  # a Lua runtime error or crash
+        except Exception as error:  # a runtime error or crash in the compiled program
             actual = f"{type(error).__name__}: {error}\n"
         if actual == expected:
-            print(f"{ok}    lua  {name}", end="\x1b[0m\n")
+            print(f"{ok}    {target:<4} {name}", end="\x1b[0m\n")
             continue
         failed += 1
-        print(f"{fail}  lua  {name}", end="\x1b[0m\n")
+        print(f"{fail}  {target:<4} {name}", end="\x1b[0m\n")
         print("\n".join(color_unified_diff(
-            expected.splitlines(), actual.splitlines(), "interpreter", "lua", lineterm=""
+            expected.splitlines(), actual.splitlines(), "interpreter", target, lineterm=""
         )))
     return total, failed
 
 
+def run_project_tests() -> tuple[int, int]:
+    """Try the project commands (new, add, build, check, clean, ...) in a temporary folder."""
+    import tempfile
+    from contextlib import redirect_stderr
+
+    from .app import main
+
+    ok   = "\x1b[1m[\x1b[92mok\x1b[39m]"
+    fail = "\x1b[1m[\x1b[91mFAIL\x1b[39m]"
+
+    def pickles(*argv: str) -> int:
+        """Run ``pickles <argv>``; returns its exit status."""
+        sink = io.StringIO()
+        with redirect_stdout(sink), redirect_stderr(sink):
+            try:
+                main(list(argv))
+            except SystemExit as stop:
+                return stop.code or 0
+        return 0
+
+    results: list[tuple[str, bool]] = []
+    start = Path.cwd()
+    with tempfile.TemporaryDirectory() as folder:
+        os.chdir(folder)
+        try:
+            results.append(("new creates a program project", pickles("new", "demo") == 0
+                            and Path("demo/pickles.toml").is_file() and Path("demo/src/main.pk").is_file()))
+            results.append(("new refuses a folder that exists", pickles("new", "demo") != 0))
+            results.append(("new refuses a bad name", pickles("new", "bad name") != 0))
+            results.append(("new --lib creates a library", pickles("new", "--lib", "util") == 0
+                            and Path("util/src/lib.pk").is_file()))
+            os.chdir("demo")
+            results.append(("add records a dependency", pickles("add", "../util") == 0
+                            and "util = { path = \"../util\" }" in Path("pickles.toml").read_text()))
+            Path("src/main.pk").write_text('use "util";\nprint(util.greet("x"));\n')
+            results.append(("check passes", pickles("check") == 0))
+            results.append(("build (lua) writes the program and its modules", pickles("build") == 0
+                            and Path("build/lua/demo.lua").is_file()
+                            and Path("build/lua/pickles_runtime.lua").is_file()))
+            results.append(("build (go) writes a go module", pickles("build", "-t", "go", "--source-only") == 0
+                            and Path("build/go/main.go").is_file() and Path("build/go/go.mod").is_file()
+                            and Path("build/go/pk/pk.go").is_file()))
+            results.append(("build rejects an unknown target", pickles("build", "-t", "cobol") != 0))
+            results.append(("clean removes the build folder", pickles("clean") == 0 and not Path("build").exists()))
+            Path("src/broken.pk").write_text("x = ;\n")
+            results.append(("check reports a syntax error", pickles("check") != 0))
+            Path("src/broken.pk").unlink()
+            results.append(("remove drops a dependency", pickles("remove", "util") == 0
+                            and "util = " not in Path("pickles.toml").read_text()))
+            results.append(("check fails once the dependency is gone", pickles("check") != 0))
+            os.chdir("..")
+            results.append(("build outside a project fails", pickles("build") != 0))
+        finally:
+            os.chdir(start)
+
+    print()
+    failed = 0
+    for name, passed in results:
+        failed += not passed
+        print(f"{ok if passed else fail}  project: {name}", end="\x1b[0m\n")
+    return len(results), failed
+
+
 def test_command(args) -> None:
-    """Run the tests; ``args`` has ``names``, ``overwrite`` and ``lua``."""
+    """Run the tests; ``args`` has ``names``, ``overwrite`` and ``targets``."""
     sys.setrecursionlimit(RECURSION_LIMIT)
     # Errors inside a module name its file relative to the working directory,
     # so run from the project root to make that the same everywhere.
@@ -219,10 +315,16 @@ def test_command(args) -> None:
         )))
 
     total = len(cases)
-    if args.lua and not args.overwrite:
-        lua_total, lua_failed = run_lua_tests(cases)
-        total += lua_total
-        failed += lua_failed
+    if not args.overwrite:
+        for target in args.targets:
+            ran, bad = run_compiled_tests(cases, target)
+            total += ran
+            failed += bad
+
+    if not args.overwrite and not args.names:
+        ran, bad = run_project_tests()
+        total += ran
+        failed += bad
 
     print(f"\n{total - failed}/{total} passed")
     sys.exit(1 if failed else 0)

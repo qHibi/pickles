@@ -42,6 +42,7 @@ from ..prelude import BUILTINS
 from ..syntax import keywords
 from ..values import transform
 from .base import Compiler, Emitter, register
+from .common import LOOPS, Scope, contains_continue, has_closure
 
 RUNTIME_FILE = "pickles_runtime.lua"     # what compiled programs require
 RUNTIME_SOURCE = "lua_runtime.lua"        # where that text lives, next to this file
@@ -54,7 +55,6 @@ BUILTIN_NAMES = frozenset(b.name for b in BUILTINS)
 
 COMPARISONS = {"eq": "==", "neq": "~=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
 NUMERIC_ONLY = {"sub": "-", "mul": "*"}
-LOOPS = ("while_stmt", "for_stmt", "foreach_stmt")
 
 
 def name_of(name: str | Token) -> str:
@@ -77,51 +77,6 @@ def lua_string(text: str) -> str:
         else:
             out.append(ch)
     return '"' + "".join(out) + '"'
-
-
-def has_closure(nodes) -> bool:
-    return any(
-        isinstance(n, Tree) and any(t.data in ("fn_decl", "class_decl") for t in n.iter_subtrees())
-        for n in nodes
-    )
-
-
-def contains_continue(block: Tree) -> bool:
-    """Is there a ``continue`` that belongs to the loop whose body this is?"""
-    def walk(node) -> bool:
-        if not isinstance(node, Tree):
-            return False
-        if node.data == "continue_stmt":
-            return True
-        if node.data in (*LOOPS, "fn_decl", "class_decl"):
-            return False
-        return any(walk(child) for child in node.children)
-    return any(walk(child) for child in block.children)
-
-
-class Scope:
-    """The names a pickles scope has defined so far (mirrors the interpreter)."""
-
-    def __init__(self, parent: Scope | None = None):
-        self.parent = parent
-        self.names: set[str] = set()
-        self.modules: set[str] = set()  # names bound to a `use`d module
-
-    def is_module(self, name: str) -> bool:
-        scope = self
-        while scope is not None:
-            if name in scope.names:
-                return name in scope.modules
-            scope = scope.parent
-        return False
-
-    def visible(self, name: str) -> bool:
-        scope = self
-        while scope is not None:
-            if name in scope.names:
-                return True
-            scope = scope.parent
-        return False
 
 
 @register
@@ -235,19 +190,6 @@ class LuaCompiler(Compiler):
             self.scope = outer
 
     # -------------------------------------------------------------- statements
-
-    def use_binding(self, node: Tree) -> str:
-        """The name ``use "x" as name;`` gives the module (checked like the interpreter does)."""
-        spec_token, alias = node.children
-        spec = decode_string(spec_token)
-        name = str(alias) if alias is not None else binding_name(spec)
-        if not name.isidentifier() or name in keywords():
-            raise self.error(
-                node,
-                f"{name!r} cannot be used as a name",
-                f'Choose a name for the module yourself:  use "{spec}" as my_module;',
-            )
-        return name
 
     def stmt_use_stmt(self, node: Tree) -> None:
         name = self.use_binding(node)

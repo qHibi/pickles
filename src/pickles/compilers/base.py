@@ -25,6 +25,7 @@ an error pointing at their code, not a crash inside the compiler.
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -34,8 +35,9 @@ from pathlib import Path
 from lark import Token, Tree
 
 from ..errors import Fault, PKError, did_you_mean
-from ..modules import display_path, resolve_module
-from ..syntax import parse
+from ..modules import SUFFIX, binding_name, display_path, resolve_module
+from ..interpreter import decode_string
+from ..syntax import keywords, parse
 
 
 class CompileError(PKError):
@@ -58,9 +60,10 @@ class Output:
 class Session:
     """State shared by every file compiled for one program."""
 
-    def __init__(self, target: str, root: Path):
+    def __init__(self, target: str, root: Path, name: str = "program"):
         self.target = target
         self.root = root                    # the folder of the main file
+        self.name = name                    # what to call the program (a Go module, say)
         self.loading: list[Path] = []       # modules being compiled right now
         self.units: dict[Path, str] = {}    # compiled module -> the file it went to
         self.files: dict[str, str] = {}     # every extra output file
@@ -95,6 +98,7 @@ class Compiler(ABC):
     name: str = ""         # the value of -target
     extension: str = ""    # including the dot
     description: str = ""
+    main_name: str = ""    # file name for a program's main file in a project build ("" = <name><extension>)
 
     def __init__(
         self,
@@ -102,6 +106,7 @@ class Compiler(ABC):
         path: str | None = None,
         directory: Path | str | None = None,
         session: Session | None = None,
+        program_name: str | None = None,
     ):
         """``directory`` is where ``use "./x"`` looks (default: next to ``path``)."""
         self.source = source
@@ -112,7 +117,7 @@ class Compiler(ABC):
             self.directory = Path(path).resolve().parent
         else:
             self.directory = Path.cwd()
-        self.session = session or Session(self.name, self.directory)
+        self.session = session or Session(self.name, self.directory, program_name or _default_name(path))
 
     # ------------------------------------------------------------- the target
 
@@ -160,16 +165,29 @@ class Compiler(ABC):
             raise self.error(node, f"Cannot read {shown}: {error}") from None
         tree = parse(text, shown, self.name)  # a syntax error here names the module's file
 
+        filename = self.module_file(path)
+        session.units[path] = filename  # known before it is compiled, so it can name itself
         session.loading.append(path)
         try:
             unit = type(self)(text, shown, directory=path.parent, session=session)
             code = unit.compile_module(tree, path)
         finally:
             session.loading.pop()
-        filename = self.module_file(path)
-        session.units[path] = filename
         session.files[filename] = code
         return path
+
+    def use_binding(self, node: Tree) -> str:
+        """The name ``use "x" as name;`` gives the module (checked like the interpreter does)."""
+        spec_token, alias = node.children
+        spec = decode_string(spec_token)
+        name = str(alias) if alias is not None else binding_name(spec)
+        if not name.isidentifier() or name in keywords():
+            raise self.error(
+                node,
+                f"{name!r} cannot be used as a name",
+                f'Choose a name for the module yourself:  use "{spec}" as my_module;',
+            )
+        return name
 
     # ------------------------------------------------------------ tree walking
 
@@ -206,10 +224,14 @@ class Compiler(ABC):
 
     @classmethod
     def compile_bundle(
-        cls, source: str, path: str | None = None, directory: Path | str | None = None
+        cls,
+        source: str,
+        path: str | None = None,
+        directory: Path | str | None = None,
+        program_name: str | None = None,
     ) -> Output:
         """Compile a program and everything it ``use``s."""
-        compiler = cls(source, path, directory)
+        compiler = cls(source, path, directory, program_name=program_name)
         main = compiler.compile(parse(source, path, cls.name))
         return Output(main, compiler.session.files)
 
@@ -217,6 +239,11 @@ class Compiler(ABC):
     def compile_source(cls, source: str, path: str | None = None) -> str:
         """Just the program's own text (see ``compile_bundle`` for its modules)."""
         return cls.compile_bundle(source, path).main
+
+
+def _default_name(path: str | None) -> str:
+    stem = re.sub(r"[^A-Za-z0-9_]", "_", Path(path).stem) if path else ""
+    return stem or "program"
 
 
 # ------------------------------------------------------------------- registry

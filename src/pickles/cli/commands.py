@@ -109,10 +109,19 @@ def repl() -> None:
 
 
 def run_command(args) -> None:
-    if args.file is None:
-        repl()
-    else:
+    if args.file is not None:
         run_file(args.file, args.args, args.show_ast, args.benchmark)
+        return
+    from ..project import ProjectError, find_project
+
+    try:
+        project = find_project(Path.cwd())  # inside a project, `pickles run` runs its program
+    except ProjectError as error:
+        fail(f"[ProjectError]: {error.message}")
+    if project is not None and project.entry is not None:
+        run_file(project.entry, args.args, args.show_ast, args.benchmark)
+    else:
+        repl()
 
 
 def compile_command(args) -> None:

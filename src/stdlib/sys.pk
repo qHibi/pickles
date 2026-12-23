@@ -1,7 +1,8 @@
 // Python's `sys`, for pickles programs.
 //
 // Each target gets its own implementation (see preprocess.py). The interpreter
-// borrows Python's module; compiled Lua programs use Lua's own `arg` and `os`.
+// borrows Python's module; compiled programs use their language's own
+// command line and exit (Lua's `arg` and `os`, Go's `os`).
 // Names that start with `_` are private to this file.
 
 #(if COMPILE_TARGET == "interpreter") {
@@ -21,5 +22,13 @@
 
 	exit(code: i32): void {
 		__lua("os.exit(code)");
+	}
+}
+
+#(if COMPILE_TARGET == "go") {
+	argv = __go("pk.Argv()");
+
+	exit(code: i32): void {
+		__go("pk.Exit(code)");
 	}
 }

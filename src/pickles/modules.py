@@ -3,6 +3,7 @@
 Two kinds of name are understood:
 
     use "sys";            a standard module, from ``src/stdlib``
+    use "mathlib";        a dependency of the project (see project.py)
     use "./helpers";      a file, relative to the file that says ``use``
     use "../lib/util";    the same, one folder up
     use "/abs/path/x";    an absolute path
@@ -16,6 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .errors import Fault, did_you_mean
+from .project import dependency_names, resolve_package
 
 SUFFIX = ".pk"
 STDLIB_DIR = Path(__file__).resolve().parent.parent / "stdlib"
@@ -68,9 +70,13 @@ def resolve_module(spec: str, directory: Path) -> Path:
     )
     if in_stdlib and path.is_file():
         return path
+    package = resolve_package(spec, directory)  # a dependency of the project
+    if package is not None:
+        return package
+    what = "standard module or dependency" if dependency_names(directory) else "standard module"
     raise Fault(
         "ImportError",
-        f"There is no standard module named {spec!r}",
+        f"There is no {what} named {spec!r}",
         _missing_stdlib_hint(name, directory),
     )
 
@@ -82,8 +88,11 @@ def _missing_stdlib_hint(name: str, directory: Path) -> str:
             f'Files are loaded with a "./" in front:  use "./{name}";'
         )
     available = stdlib_modules()
-    suggestion = did_you_mean(name, available, '"')
+    dependencies = dependency_names(directory)
+    suggestion = did_you_mean(name.split("/")[0], [*available, *dependencies], '"')
     listing = f"The standard modules are: {', '.join(available)}." if available else "There are no standard modules."
+    if dependencies:
+        listing += f"\nThis project's dependencies are: {', '.join(dependencies)}."
     return f"{suggestion}\n{listing}" if suggestion else listing
 
 

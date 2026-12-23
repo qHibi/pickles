@@ -17,10 +17,16 @@ One command, a few subcommands; every one has `--help`.
 
 | Command | What it does |
 |---|---|
-| `pickles [run] [file] [args...]` | Run a program (the REPL when there is no file). Everything after `file` is passed to the program as `sys.argv`. Options: `-b/--benchmark`, `--show-ast`. |
+| `pickles [run] [file] [args...]` | Run a program (with no file: the project's program inside a project, otherwise the REPL). Everything after `file` is passed to the program as `sys.argv`. Options: `-b/--benchmark`, `--show-ast`. |
 | `pickles compile file -t lua -o out.lua` | Translate a program. `-t/--target` defaults to `lua`; `--list-targets` lists them. Without `-o` the result is printed. |
-| `pickles test [name ...]` | Run the tests whose path contains a name (all if none). `--overwrite` rewrites the `.expected` files; `--no-lua` skips the Lua comparison. |
+| `pickles test [name ...]` | Run the tests whose path contains a name (all if none). `--overwrite` rewrites the `.expected` files; `--targets lua,go` (or `none`) picks which compiled targets are compared with the interpreter. |
 | `pickles highlight file` | Print a file with syntax colouring. |
+| `pickles new name [--lib]` / `pickles init` | Create a project in a new folder / the current one. |
+| `pickles build [-t target]` | Compile the project for its target (see Projects). |
+| `pickles check` | Parse every file under `src/` and compile the program, reporting every problem. |
+| `pickles clean` | Delete the build folder. |
+| `pickles add path [-n name]` / `pickles remove name` | Add or remove a dependency. |
+| `pickles info` | Show the current project. |
 
 Mistakes on the command line are reported like the language's own errors
 (`[ArgumentError]: ...` with a hint). Help is coloured on a terminal; set
@@ -195,6 +201,43 @@ Syntax and lexer errors say what is wrong and how to fix it:
            if a { ... } else if b { ... } else { ... }
 ```
 
+## Projects
+
+A project is a folder with a `pickles.toml`. `pickles new hello` makes one:
+
+```
+hello/
+  pickles.toml        name, entry point, default target, dependencies
+  src/main.pk
+  .gitignore
+```
+
+```toml
+[project]
+name = "hello"
+version = "0.1.0"
+entry = "src/main.pk"        # what `pickles run` and `pickles build` start from
+
+[build]
+target = "lua"               # lua or go; `pickles build -t go` overrides it
+out = "build"                # build/<target>/ holds the output
+
+[dependencies]
+mathlib = { path = "../mathlib" }
+```
+
+- `pickles run` (no file) runs the entry; `pickles build` compiles it to `build/<target>/`,
+  including every module it uses. For Go it also builds a binary, `build/hello`
+  (`--source-only` skips that; without Go installed only the sources are written).
+- A **dependency** is another project, usually a library (`pickles new --lib mathlib`).
+  Its code is its `src/` folder, and programs load it by name, after the standard library:
+  `use "mathlib";` loads `mathlib/src/lib.pk`, `use "mathlib/vectors";` loads
+  `mathlib/src/vectors.pk`. Files starting with `_` stay private to their package.
+- Which project a file belongs to is found by looking upward for `pickles.toml`, so this also
+  works for a single file inside a project (`pickles run src/main.pk`), and a dependency's own
+  dependencies stay its own.
+- `pickles add ../mathlib` edits `[dependencies]` for you.
+
 ## Compiling
 
 `uv run pickles compile file.pk -t lua -o file.lua` writes a self-contained Lua 5.3+
@@ -212,6 +255,16 @@ run time. Every number is a
 wrapped i32, `/` and `%` round toward zero, and the output matches the
 interpreter on the test programs (`pickles test` also runs them through Lua with `lupa`).
 
+### The Go target
+
+`pickles compile file.pk -t go -o build/main.go` writes a small Go module (Go 1.23+):
+`main.go`, one `mod_N_name.go` per `use`, `go.mod`, and `pk/pk.go`, the runtime.
+Run it with `go run .` in that folder. Values are dynamic like in the interpreter
+(everything is an `any`; numbers are `int32`, so overflow wraps the same way), and
+a compiled program is far faster than the interpreter. Library code written for
+several targets uses the preprocessor, with `__go("expression")` pasting Go into
+the output (like `__lua` for Lua). `__import__` is not available, as with Lua.
+
 Targets live in `src/pickles/compilers/`. To add one, add a module there that
 subclasses `Compiler` and is decorated with `@register` (see `base.py`); it is
 discovered automatically.
@@ -224,11 +277,12 @@ src/pickles/
   syntax.py         parsing, and the hints for syntax / lexer errors
   cli/              the `pickles` command: app.py (argparse), commands.py, testing.py, formatter.py
   preprocess.py     #(if ...) blocks
+  project.py        pickles.toml, dependencies, finding a file's project
   interpreter.py    Program: evaluates statements and expressions
   modules.py        finding the file a `use` refers to
   interop.py        the Python bridge behind __import__
   highlighter.py    syntax colouring (errors, REPL)
-  compilers/        compiler targets (lua.py, plus base.py to write more)
+  compilers/        compiler targets (lua.py, go.py, plus base.py to write more)
   values.py         numbers, strings, bools, lists, ranges
   objects.py        functions, classes, instances, super
   environment.py    variables and scopes

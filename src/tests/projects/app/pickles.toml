@@ -1,0 +1,6 @@
+[project]
+name = "app"
+entry = "src/main.pk"
+
+[dependencies]
+mathlib = { path = "../../_packages/mathlib" }

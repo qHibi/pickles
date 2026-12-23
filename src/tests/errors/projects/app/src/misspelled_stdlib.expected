@@ -1,0 +1,8 @@
+[ImportError]: There is no standard module or dependency named 'sy'
+ | File: errors/projects/app/src/misspelled_stdlib.pk
+ | Line: 1, Column: 1
+  use "sy";
+  ^^^^^^^^^
+ = hint: Did you mean "sys"?
+         The standard modules are: sys.
+         This project's dependencies are: mathlib.

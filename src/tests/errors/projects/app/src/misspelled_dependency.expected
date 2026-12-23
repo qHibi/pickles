@@ -1,0 +1,8 @@
+[ImportError]: There is no standard module or dependency named 'mathlb'
+ | File: errors/projects/app/src/misspelled_dependency.pk
+ | Line: 1, Column: 1
+  use "mathlb";
+  ^^^^^^^^^^^^^
+ = hint: Did you mean "mathlib"?
+         The standard modules are: sys.
+         This project's dependencies are: mathlib.
